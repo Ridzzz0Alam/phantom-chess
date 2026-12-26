@@ -1,0 +1,94 @@
+// Game review's card. Rust fills the Games global and handles its callbacks
+// (bridge/games.rs).
+
+import { ComboBox } from "std-widgets.slint";
+import { MainButton, PlainButton, Card, CardBody, CardFooter, Coach, MoveTable, MoveRow, Theme } from "widgets.slint";
+
+export global Games {
+    in property <bool> loaded;         // a game is on the board
+    in property <[string]> titles;
+    in-out property <int> selected;
+    in property <[MoveRow]> moves;
+    in property <int> current: -1;     // half-move on the board, counted in table cells
+    in property <string> message;
+    in property <string> summary;
+    in property <string> white-name;
+    in property <string> black-name;
+    in property <bool> side-known;
+    in property <bool> played-white;
+    in property <bool> at-start;
+    in property <bool> at-end;
+    in property <int> mistakes;
+    in property <bool> analysing;
+    in property <string> analysis-progress;
+
+    callback open();
+    callback open-file();
+    callback game-chosen(int);
+    callback side-chosen(bool);
+    callback back();
+    callback next();
+    callback next-mistake();
+    callback cell-chosen(int);
+    callback practise();
+}
+
+export component GamesPanel inherits Card {
+    title: "Review my games";
+    icon: @image-url("images/flat/icon-games.svg");
+
+    CardBody {
+        if Games.titles.length > 0: ComboBox {
+            model: Games.titles;
+            current-index <=> Games.selected;
+            selected => { Games.game-chosen(self.current-index); }
+        }
+        // Only needed at the start; later the room is for the explanation.
+        if Games.loaded && (Games.at-start || !Games.side-known): HorizontalLayout {
+            spacing: 8px;
+            Text { text: "I played"; color: Theme.muted; font-size: 13px; font-weight: 700; vertical-alignment: center; }
+            PlainButton { text: "White"; chosen: Games.side-known && Games.played-white; clicked => { Games.side-chosen(true); } }
+            PlainButton { text: "Black"; chosen: Games.side-known && !Games.played-white; clicked => { Games.side-chosen(false); } }
+        }
+        Coach {
+            picture: @image-url("images/flat/white-knight.svg");
+            message: Games.message;
+            min-bubble-height: 124px;
+        }
+        if Games.summary != "": Text {
+            text: Games.summary;
+            color: Theme.muted;
+            font-size: 13px;
+            font-weight: 600;
+            overflow: elide;
+        }
+        MoveTable {
+            moves: Games.moves;
+            browsable: true;
+            current: Games.current;
+            chosen(cell) => { Games.cell-chosen(cell); }
+        }
+    }
+    CardFooter {
+        if Games.loaded: HorizontalLayout {
+            spacing: 8px;
+            PlainButton { text: "‹  Back"; enabled: !Games.at-start; clicked => { Games.back(); } }
+            PlainButton { text: "Next  ›"; enabled: !Games.at-end; clicked => { Games.next(); } }
+            PlainButton { text: "Next mistake"; enabled: Games.mistakes > 0; clicked => { Games.next-mistake(); } }
+        }
+        if Games.loaded: HorizontalLayout {
+            spacing: 8px;
+            PlainButton { width: 84px; height: 52px; text: "Open file"; clicked => { Games.open-file(); } }
+            MainButton {
+                horizontal-stretch: 1;
+                enabled: Games.side-known && !Games.analysing && Games.mistakes > 0;
+                text: Games.analysing ? Games.analysis-progress
+                    : !Games.side-known ? "Choose your side"
+                    : Games.mistakes == 0 ? "No big mistakes"
+                    : "Practise (" + Games.mistakes + ")";
+                clicked => { Games.practise(); }
+            }
+        }
+        if !Games.loaded: MainButton { text: "Open PGN file"; clicked => { Games.open-file(); } }
+    }
+}

@@ -191,22 +191,81 @@ export struct MoveRow {
     number: string,
     white: string,
     black: string,
+    // 0 = fine, 1 = mistake, 2 = blunder
+    white-mistake: int,
+    black-mistake: int,
+}
+
+// A half-move in the table: White's on the left, Black's on the right.
+component MoveCell inherits Rectangle {
+    in property <string> text;
+    in property <bool> current;
+    in property <bool> clickable;
+    callback clicked();
+    width: 96px;
+    height: 24px;
+    y: 2px;
+    border-radius: 3px;
+    background: root.current ? #5b5854 : touch.has-hover && root.clickable && root.text != "" ? #3c3a37 : transparent;
+    Text {
+        x: 6px;
+        text: root.text;
+        // Mistakes stand out: "?" orange, "??" red.
+        color: root.mistake == 2 ? #fa6a5b : root.mistake == 1 ? #ffa459 : #dedddc;
+        font-size: 14px;
+        font-weight: 700;
+    }
+    in property <int> mistake;
+    touch := TouchArea {
+        enabled: root.clickable && root.text != "";
+        mouse-cursor: self.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
 }
 
 export component MoveTable inherits Rectangle {
     in property <[MoveRow]> moves;
+    // For looking through a finished game: the half-move on the board (or -1), and
+    // clicks on the others.
+    in property <bool> browsable;
+    in property <int> current: -1;
+    callback chosen(int);
     vertical-stretch: 1;
     min-height: 56px;
     ListView {
         // Follow the game: keep the latest move in view.
         property <int> count: root.moves.length;
-        changed count => { self.content-y = min(0px, self.visible-height - self.count * 28px); }
+        changed count => {
+            self.content-y = root.browsable ? 0px : min(0px, self.visible-height - self.count * 28px);
+        }
+        property <length> current-y: max(0, floor(root.current / 2)) * 28px;
+        changed current-y => {
+            if self.current-y + self.content-y < 0px {
+                self.content-y = -self.current-y;
+            } else if self.current-y + 28px + self.content-y > self.visible-height {
+                self.content-y = self.visible-height - self.current-y - 28px;
+            }
+        }
         for row[i] in root.moves: Rectangle {
             height: 28px;
             background: mod(i, 2) == 0 ? #2b2927 : transparent;
             Text { x: 12px; text: row.number; color: #8d8a87; font-size: 14px; }
-            Text { x: 56px; text: row.white; color: #dedddc; font-size: 14px; font-weight: 700; }
-            Text { x: 156px; text: row.black; color: #dedddc; font-size: 14px; font-weight: 700; }
+            MoveCell {
+                x: 50px;
+                text: row.white;
+                mistake: row.white-mistake;
+                current: root.browsable && root.current == 2 * i;
+                clickable: root.browsable;
+                clicked => { root.chosen(2 * i); }
+            }
+            MoveCell {
+                x: 150px;
+                text: row.black;
+                mistake: row.black-mistake;
+                current: root.browsable && root.current == 2 * i + 1;
+                clickable: root.browsable;
+                clicked => { root.chosen(2 * i + 1); }
+            }
         }
     }
 }

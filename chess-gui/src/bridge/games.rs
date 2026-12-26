@@ -1,0 +1,237 @@
+//! Game review's half of the bridge: the file dialog, the engine thread that looks
+//! for mistakes, and view updates for [`GameReview`].
+
+use super::{Games, MainWindow, Screen, Shared, State, move_row, puzzles, refresh, string_model};
+use crate::ai_worker::{AiWorker, RequestId};
+use crate::games::GameReview;
+use chess_core::{Color, book};
+use slint::{ComponentHandle, ModelRc, VecModel};
+use std::path::PathBuf;
+use std::rc::Rc;
+
+/// The review together with its engine. It has a thread of its own, so a game
+/// against the computer can go on meanwhile.
+pub(super) struct Desk {
+    pub(super) review: GameReview,
+    worker: AiWorker,
+    /// The search whose result we wait for, and the game it belongs to.
+    pending: Option<(RequestId, (usize, Option<Color>))>,
+}
+
+impl Desk {
+    /// Gives the engine its next position, if it is not busy with this game.
+    fn keep_searching(&mut self) {
+        let key = self.review.key();
+        if self.pending.is_some_and(|(_, k)| k == key) {
+            return;
+        }
+        self.pending = self
+            .review
+            .job()
+            .map(|(position, depth)| (self.worker.start(position, depth), key));
+        if self.pending.is_none() {
+            self.worker.stop();
+        }
+    }
+
+    /// Takes in finished searches; true if one was still wanted.
+    fn collect(&mut self) -> bool {
+        let mut wanted = false;
+        while let Some(reply) = self.worker.try_reply() {
+            if self.pending == Some((reply.id, self.review.key())) {
+                self.pending = None;
+                self.review.answer(reply.info);
+                wanted = true;
+            }
+        }
+        wanted
+    }
+}
+
+/// Connects the Games panel's callbacks.
+pub(super) fn connect(ui: &MainWindow, state: &Shared) {
+    let panel = ui.global::<Games>();
+    let (weak, shared) = (ui.as_weak(), Rc::clone(state));
+    panel.on_open(move || {
+        let (Some(ui), Ok(mut st)) = (weak.upgrade(), shared.try_borrow_mut()) else {
+            return;
+        };
+        open(&ui, &mut st);
+        refresh(&ui, &st);
+    });
+
+    let (weak, shared) = (ui.as_weak(), Rc::clone(state));
+    panel.on_open_file(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        // The dialog blocks the window, but not its event loop.
+        let dialog = rfd::AsyncFileDialog::new()
+            .set_title("Open games")
+            .add_filter("Chess games (PGN)", &["pgn", "txt"])
+            .set_parent(&ui.window().window_handle())
+            .pick_file();
+        let (weak, shared) = (weak.clone(), Rc::clone(&shared));
+        // Fails only if there is no event loop, and then there are no clicks either.
+        let _ = slint::spawn_local(async move {
+            let path: Option<PathBuf> = dialog.await.map(|file| file.path().to_path_buf());
+            if let (Some(ui), Some(path)) = (weak.upgrade(), path) {
+                update(&ui, &shared, |g| g.open(&path));
+            }
+        });
+    });
+
+    panel.on_back(action(ui, state, GameReview::back));
+    panel.on_next(action(ui, state, GameReview::next));
+    panel.on_next_mistake(action(ui, state, GameReview::next_mistake));
+    panel.on_game_chosen(with_index(ui, state, GameReview::choose));
+    panel.on_cell_chosen(with_index(ui, state, GameReview::go_to_cell));
+
+    let (weak, shared) = (ui.as_weak(), Rc::clone(state));
+    panel.on_side_chosen(move |white| {
+        let side = if white { Color::White } else { Color::Black };
+        if let Some(ui) = weak.upgrade() {
+            update(&ui, &shared, |g| g.choose_side(side));
+        }
+    });
+
+    let (weak, shared) = (ui.as_weak(), Rc::clone(state));
+    panel.on_practise(move || {
+        let (Some(ui), Ok(mut st)) = (weak.upgrade(), shared.try_borrow_mut()) else {
+            return;
+        };
+        let mistakes = st.games.as_ref().map(|d| d.review.puzzles());
+        puzzles::practise_own(&mut st, mistakes.unwrap_or_default());
+        refresh(&ui, &st);
+    });
+
+    let (weak, shared) = (ui.as_weak(), Rc::clone(state));
+    ui.on_review_finished(move || {
+        let (Some(ui), Ok(mut st)) = (weak.upgrade(), shared.try_borrow_mut()) else {
+            return;
+        };
+        let Some(desk) = &mut st.games else { return };
+        let known = desk.review.mistakes().len();
+        let wanted = desk.collect();
+        desk.keep_searching();
+        // Only what can have changed: redrawing the board would cut off a sliding piece,
+        // and refilling the list of games would disturb the open drop-down.
+        if wanted {
+            show_findings(&ui, &desk.review);
+            if desk.review.mistakes().len() != known {
+                show_moves(&ui, &desk.review);
+            }
+        }
+    });
+}
+
+/// Enters game review, starting its engine thread the first time.
+fn open(ui: &MainWindow, st: &mut State) {
+    if st.games.is_none() {
+        let openings = match book::openings() {
+            Ok(openings) => openings,
+            Err(e) => return st.ctl.set_status(e.to_string()),
+        };
+        let weak = ui.as_weak();
+        let worker = AiWorker::spawn_with_notify(move || {
+            // Runs on the engine thread: only schedule work on the GUI thread.
+            let _ = weak.upgrade_in_event_loop(|ui| ui.invoke_review_finished());
+        });
+        st.games = Some(Desk {
+            review: GameReview::new(openings),
+            worker,
+            pending: None,
+        });
+    }
+    st.screen = Screen::Games;
+}
+
+/// Runs `f` on the review, keeps the engine busy with the right game, and redraws.
+fn update(ui: &MainWindow, state: &Shared, f: impl FnOnce(&mut GameReview)) {
+    let Ok(mut st) = state.try_borrow_mut() else {
+        return; // re-entrant callback: ignore rather than panic
+    };
+    if let Some(desk) = &mut st.games {
+        f(&mut desk.review);
+        desk.keep_searching();
+    }
+    refresh(ui, &st);
+}
+
+/// Wraps a review method as a no-argument Slint callback.
+fn action(ui: &MainWindow, state: &Shared, act: fn(&mut GameReview)) -> impl Fn() + 'static {
+    let (weak, state) = (ui.as_weak(), Rc::clone(state));
+    move || {
+        if let Some(ui) = weak.upgrade() {
+            update(&ui, &state, act);
+        }
+    }
+}
+
+/// Like [`action`], for callbacks that pass an index.
+fn with_index(
+    ui: &MainWindow,
+    state: &Shared,
+    act: fn(&mut GameReview, usize),
+) -> impl Fn(i32) + 'static {
+    let (weak, state) = (ui.as_weak(), Rc::clone(state));
+    move |index| {
+        if let (Some(ui), Ok(index)) = (weak.upgrade(), usize::try_from(index)) {
+            update(&ui, &state, |g| act(g, index));
+        }
+    }
+}
+
+fn number(n: usize) -> i32 {
+    i32::try_from(n).unwrap_or(i32::MAX)
+}
+
+/// Copies the review's state into the panel.
+pub(super) fn show(ui: &MainWindow, g: &GameReview) {
+    let panel = ui.global::<Games>();
+    // Model before index: replacing a model resets the drop-down's index.
+    panel.set_titles(string_model(g.titles()));
+    panel.set_selected(number(g.selected()));
+    show_moves(ui, g);
+    panel.set_loaded(g.has_game());
+    panel.set_white_name(g.name(Color::White).into());
+    panel.set_black_name(g.name(Color::Black).into());
+    panel.set_side_known(g.side().is_some());
+    panel.set_played_white(g.side() == Some(Color::White));
+    let (ply, plies) = g.ply();
+    panel.set_at_start(ply == 0);
+    panel.set_at_end(ply == plies);
+    show_findings(ui, g);
+}
+
+/// The move table, where mistakes are marked.
+fn show_moves(ui: &MainWindow, g: &GameReview) {
+    let panel = ui.global::<Games>();
+    let rows: Vec<_> = g
+        .cells()
+        .chunks(2)
+        .enumerate()
+        .map(|(i, pair)| {
+            let mark = |cell: Option<&String>| {
+                cell.map_or(0, |c| number(c.chars().filter(|&c| c == '?').count()))
+            };
+            let mut row = move_row(&format!("{}. {}", i + 1, pair.join("  ")));
+            row.white_mistake = mark(pair.first());
+            row.black_mistake = mark(pair.get(1));
+            row
+        })
+        .collect();
+    panel.set_moves(ModelRc::from(Rc::new(VecModel::from(rows))));
+    panel.set_current(g.current_cell().map_or(-1, number));
+}
+
+/// What the engine has found so far.
+fn show_findings(ui: &MainWindow, g: &GameReview) {
+    let panel = ui.global::<Games>();
+    panel.set_message(g.message().into());
+    panel.set_summary(g.summary().into());
+    panel.set_mistakes(number(g.mistakes().len()));
+    let progress = g.analysing();
+    panel.set_analysing(progress.is_some());
+    if let Some((done, all)) = progress {
+        panel.set_analysis_progress(format!("Checking {done} / {all}").into());
+    }
+}

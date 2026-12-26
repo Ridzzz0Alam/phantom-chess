@@ -2,6 +2,7 @@
 //! [`PuzzleTrainer`].
 
 use super::{MainWindow, Puzzles, Screen, Shared, State, refresh, since_1970, string_model};
+use crate::own_puzzles::OwnPuzzle;
 use crate::puzzles::PuzzleTrainer;
 use crate::save::SAVE_DIR;
 use chess_core::{Color, puzzle};
@@ -36,6 +37,15 @@ pub(super) fn connect(ui: &MainWindow, state: &Shared) {
             update(&ui, &shared, |t| t.set_filter(index));
         }
     });
+}
+
+/// Turns mistakes from a game into puzzles and shows the first one.
+pub(super) fn practise_own(st: &mut State, mistakes: Vec<OwnPuzzle>) {
+    open(st);
+    if let Some(trainer) = &mut st.puzzles {
+        trainer.set_now(since_1970().as_secs());
+        trainer.practise_own(mistakes);
+    }
 }
 
 /// Enters the tactics trainer, loading puzzles and results the first time.

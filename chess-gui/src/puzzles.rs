@@ -2,13 +2,25 @@
 //! the winning moves. Slint-free like [`Controller`], which it reuses for the
 //! board.
 
+mod own;
 mod pick;
 
 use crate::controller::{Controller, SquareView};
+use crate::own_puzzles::{OwnFile, OwnPuzzle};
 use crate::puzzle_log::LogFile;
 use chess_core::puzzle::{Puzzle, Theme};
 use chess_core::{AnyGame, Color, Move, PieceKind, Square};
+use std::collections::VecDeque;
 use std::path::PathBuf;
+
+/// Which puzzles are shown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Filter {
+    All,
+    Theme(Theme),
+    /// Mistakes from the player's own games.
+    Own,
+}
 
 /// What the player is doing with the current puzzle.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,8 +36,9 @@ enum Phase {
 pub struct PuzzleTrainer {
     pool: Vec<Puzzle>,
     current: usize,
-    /// Only puzzles with this theme, or all.
-    filter: Option<Theme>,
+    filter: Filter,
+    /// Puzzles to show before any others.
+    queue: VecDeque<usize>,
     phase: Phase,
     board: Controller,
     /// Whether this showing of the puzzle already has a result (missed by a
@@ -36,6 +49,8 @@ pub struct PuzzleTrainer {
     /// A problem with the results file, shown until it is resolved.
     warning: String,
     file: LogFile,
+    /// Puzzles from the player's games, also part of `pool`; kept next to `file`.
+    own: OwnFile,
     /// Unix time in seconds, set by the caller before each action.
     now: u64,
     rng: u64,
@@ -46,22 +61,27 @@ pub struct PuzzleTrainer {
 impl PuzzleTrainer {
     /// Loads the results from `path` and shows a first puzzle; `seed` varies the
     /// choice. `None` if `pool` is empty.
-    pub fn new(pool: Vec<Puzzle>, path: PathBuf, now: u64, seed: u64) -> Option<PuzzleTrainer> {
+    pub fn new(mut pool: Vec<Puzzle>, path: PathBuf, now: u64, seed: u64) -> Option<PuzzleTrainer> {
         if pool.is_empty() {
             return None;
         }
+        let (own, own_warning) = OwnFile::open(path.with_file_name("my-mistakes.txt"), now);
+        pool.extend(own.log.iter().map(OwnPuzzle::puzzle));
         let (file, warning) = LogFile::open(path, now);
+        let warnings: Vec<String> = warning.into_iter().chain(own_warning).collect();
         let mut trainer = PuzzleTrainer {
             pool,
             current: 0,
-            filter: None,
+            filter: Filter::All,
+            queue: VecDeque::new(),
             phase: Phase::Solving,
             board: Controller::default(),
             recorded: false,
             hints: 0,
             message: String::new(),
-            warning: warning.unwrap_or_default(),
+            warning: warnings.join("\n"),
             file,
+            own,
             now,
             rng: seed | 1, // xorshift needs a non-zero state
             shown_before: 0,
@@ -74,30 +94,6 @@ impl PuzzleTrainer {
     /// Tells the trainer the time, which decides which reviews are due.
     pub fn set_now(&mut self, now: u64) {
         self.now = now;
-    }
-
-    /// Entries of the theme filter; the first means "no filter".
-    pub fn filter_names() -> Vec<String> {
-        std::iter::once("All themes".to_string())
-            .chain(Theme::ALL.iter().map(Theme::to_string))
-            .collect()
-    }
-
-    /// Index of the chosen filter in [`PuzzleTrainer::filter_names`].
-    pub fn filter_index(&self) -> usize {
-        Theme::ALL
-            .iter()
-            .position(|&t| Some(t) == self.filter)
-            .map_or(0, |i| i + 1)
-    }
-
-    /// Chooses a filter by index and shows a matching puzzle.
-    pub fn set_filter(&mut self, index: usize) {
-        self.filter = index
-            .checked_sub(1)
-            .and_then(|i| Theme::ALL.get(i))
-            .copied();
-        self.next();
     }
 
     /// The board as the view draws it.
@@ -167,8 +163,9 @@ impl PuzzleTrainer {
     /// The moves on the board in standard notation, one full move per entry.
     /// Numbered from 1: what matters is how long the solution is.
     pub fn move_list(&self) -> Vec<String> {
-        let mut sans = self.sans();
-        sans.truncate(self.ply());
+        // What was played, which may differ from the solution.
+        let played = self.board.game().map_or(&[][..], AnyGame::history);
+        let mut sans = self.sans(played);
         let opponent = self.board.game().map(|g| {
             let turn = g.position().side_to_move();
             if self.ply().is_multiple_of(2) {
@@ -205,6 +202,10 @@ impl PuzzleTrainer {
         self.hints += 1;
         self.board.cancel_promotion();
         self.message = match self.hints {
+            1 if self.own_puzzle().is_some() => format!(
+                "Look at what your opponent threatens, then at your own checks and captures.\n{}",
+                self.comes_back()
+            ),
             1 => format!("Look for this: {}.\n{}", self.themes(), self.comes_back()),
             2 => {
                 self.board.click(mv.from);
@@ -293,7 +294,10 @@ impl PuzzleTrainer {
             .game()
             .and_then(AnyGame::result)
             .is_some_and(|r| r.winner().is_some());
-        if played == Some(expected) || mates {
+        let as_good = self
+            .own_puzzle()
+            .is_some_and(|own| played.is_some_and(|mv| own.accepted.contains(&mv)));
+        if played == Some(expected) || mates || as_good {
             return self.right_move(before, mates);
         }
         self.board.undo();
@@ -360,6 +364,9 @@ impl PuzzleTrainer {
 
     /// Themes and rating, which would be spoilers while solving.
     fn summary(&self) -> String {
+        if let Some(own) = self.own_puzzle() {
+            return own.note.clone();
+        }
         format!(
             "{}.\nPuzzle rating: {}",
             self.themes(),
@@ -389,11 +396,11 @@ impl PuzzleTrainer {
         self.board.game().map_or(0, |g| g.history().len())
     }
 
-    /// The whole puzzle in standard notation.
-    fn sans(&self) -> Vec<String> {
+    /// Moves from the start of the puzzle in standard notation.
+    fn sans(&self, moves: &[Move]) -> Vec<String> {
         let mut game = AnyGame::from_fen(&self.puzzle().start).ok();
         let mut sans = Vec::new();
-        for &mv in &self.puzzle().moves {
+        for &mv in moves {
             let Some(g) = game.take() else { break };
             sans.push(g.position().to_san(mv).unwrap_or_else(|| mv.to_string()));
             game = g.play(mv).ok();
@@ -402,7 +409,8 @@ impl PuzzleTrainer {
     }
 
     fn san_at(&self, ply: usize) -> String {
-        self.sans().get(ply).cloned().unwrap_or_default()
+        let sans = self.sans(&self.puzzle().moves);
+        sans.get(ply).cloned().unwrap_or_default()
     }
 
     fn task(&self) -> String {
@@ -415,6 +423,10 @@ impl PuzzleTrainer {
     fn start(&mut self) {
         self.set_up();
         self.recorded = false;
+        if let Some(intro) = self.own_intro(&self.san_at(0)) {
+            self.message = intro;
+            return;
+        }
         let intro = format!("The opponent just played {}.", self.san_at(0));
         let again = if self.file.log.tried(&self.puzzle().id) {
             "You have seen this one before. "

@@ -124,3 +124,22 @@ fn missing_a_review_starts_the_waits_again() {
     log.record("x", 600, false, NOW + 3 * DAY);
     assert_eq!(log.wait_days("x"), Some(1));
 }
+
+#[test]
+fn own_puzzles_come_back_but_have_no_rating() {
+    let mut log = sample();
+    let (rating, totals) = (log.rating(), log.totals());
+    log.record("my-1", 0, false, NOW);
+    assert_eq!((log.rating(), log.totals()), (rating, totals));
+    assert!(log.due_since("my-1", NOW + DAY).is_some());
+    assert_eq!(PuzzleLog::parse(&log.to_text()), Ok(log));
+}
+
+#[test]
+fn solving_a_puzzle_before_it_is_due_changes_nothing() {
+    let mut log = PuzzleLog::default();
+    log.record("x", 600, false, NOW);
+    let before = log.clone();
+    log.record("x", 600, true, NOW + 60);
+    assert_eq!(log, before);
+}

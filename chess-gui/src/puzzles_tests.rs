@@ -218,3 +218,56 @@ fn twenty_built_in_puzzles_in_a_row_get_harder() {
     assert_eq!(t.file.log.totals(), (20, 20));
     assert!(t.puzzle().rating > first + 100);
 }
+
+/// Black answered 1.e4 with 1...f6; e5 is best and c5 is fine too.
+fn own_mistake() -> OwnPuzzle {
+    OwnPuzzle::new(
+        &chess_core::Position::startpos(),
+        mv("e2e4"),
+        (mv("e7e5"), mv("f7f6")),
+        vec![mv("c7c5")],
+        "Your game: f6? is a mistake.",
+    )
+    .unwrap()
+}
+
+#[test]
+fn own_mistakes_are_practised_at_once_and_return_the_next_day() {
+    let path = temp_file("own");
+    let pool = || parse(BACK_RANK).unwrap();
+    let mut t = PuzzleTrainer::new(pool(), path.clone(), NOW, 1).unwrap();
+    t.practise_own(vec![own_mistake()]);
+    assert_eq!(t.filter_index(), PuzzleTrainer::filter_names().len() - 1);
+    assert!(t.message().contains("After e4 you played f6, a mistake."));
+    assert_eq!(t.solver(), Color::Black);
+    play(&mut t, mv("f7f6"));
+    assert!(t.message().starts_with("f6 is not the best move"));
+    play(&mut t, mv("c7c5")); // not the best, but as good
+    assert!(!t.solving());
+    assert_eq!(t.move_list(), ["1. e4  c5"]); // what was played, not the solution
+    assert!(
+        t.message().contains("comes back tomorrow"),
+        "{}",
+        t.message()
+    );
+    assert!(t.message().contains("Your game: f6? is a mistake."));
+    assert_eq!((t.rating(), t.totals()), (600, (0, 0)));
+    // Adding the same game again does not start the puzzle over.
+    t.practise_own(vec![own_mistake()]);
+    assert_eq!(t.pool.len(), 2);
+
+    let mut later = PuzzleTrainer::new(pool(), path.clone(), NOW + DAY, 1).unwrap();
+    assert_eq!(later.due_count(), 1);
+    assert!(later.message().starts_with("From your own game."));
+    play(&mut later, mv("e7e5"));
+    assert!(later.message().contains("comes back in 2 days"));
+    let _ = fs::remove_dir_all(path.parent().unwrap());
+}
+
+#[test]
+fn the_filter_for_own_mistakes_explains_itself_when_empty() {
+    let mut t = trainer("no-own", &[BACK_RANK]);
+    t.set_filter(PuzzleTrainer::filter_names().len() - 1);
+    assert_eq!(t.filter_index(), 0);
+    assert!(t.message().contains("Open a game under Games"));
+}

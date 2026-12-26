@@ -1,13 +1,14 @@
 //! Glue between the Slint window (`ui/board.slint`) and the Rust side:
 //! [`Controller`] for the game, [`AiWorker`] for the computer, and (in
-//! `bridge/`) [`Trainer`] for
-//! Learn mode and [`PuzzleTrainer`] for puzzles.
+//! `bridge/`) [`Trainer`] for Learn mode, [`PuzzleTrainer`] for puzzles and
+//! [`GameReview`](crate::games::GameReview) for the player's own games.
 //!
 //! Threading: everything here runs on the GUI thread. The AI thread never
 //! touches the window; when a search ends, its notify closure posts
 //! `ai-finished` into the event loop (`upgrade_in_event_loop`), and that
 //! handler collects the reply with the non-blocking `try_reply`.
 
+mod games;
 mod learn;
 mod puzzles;
 
@@ -32,6 +33,7 @@ enum Screen {
     Game,
     Learn,
     Puzzles,
+    Games,
 }
 
 /// GUI-thread state shared by all callbacks.
@@ -46,6 +48,8 @@ struct State {
     trainer: Option<Trainer>,
     /// Tactics trainer, created on first use; it keeps its own board too.
     puzzles: Option<PuzzleTrainer>,
+    /// Game review, created on first use, with its own board and engine thread.
+    games: Option<games::Desk>,
     screen: Screen,
     /// What the board last showed: the screen, and how many moves.
     shown: Cell<(Screen, usize)>,
@@ -101,6 +105,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
         ai_note_fen: None,
         trainer: None,
         puzzles: None,
+        games: None,
         screen: Screen::Game,
         shown: Cell::new((Screen::Game, 0)),
         squares: Rc::new(VecModel::default()),
@@ -115,6 +120,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
 
     learn::connect(&ui, &state);
     puzzles::connect(&ui, &state);
+    games::connect(&ui, &state);
     ui.on_new_game(action(&ui, &state, Controller::new_game));
     ui.on_undo(action(&ui, &state, Controller::undo));
     ui.on_flip(action(&ui, &state, Controller::flip));
@@ -130,7 +136,8 @@ pub fn run() -> Result<(), slint::PlatformError> {
                 Ok(Screen::Game) => update(&ui, &s, |ctl| ctl.click(square)),
                 Ok(Screen::Learn) => learn::update(&ui, &s, |t| t.click(square)),
                 Ok(Screen::Puzzles) => puzzles::update(&ui, &s, |t| t.click(square)),
-                Err(_) => {} // re-entrant callback: ignore rather than panic
+                Ok(Screen::Games) => {} // games are only looked at
+                Err(_) => {}            // re-entrant callback: ignore rather than panic
             }
         }
     });
@@ -252,9 +259,13 @@ fn update(ui: &MainWindow, state: &Shared, f: impl FnOnce(&mut Controller)) {
 fn refresh(ui: &MainWindow, st: &State) {
     let trainer = st.trainer.as_ref().filter(|_| st.screen == Screen::Learn);
     let puzzles = st.puzzles.as_ref().filter(|_| st.screen == Screen::Puzzles);
-    let (squares, moves, last) = match (trainer, puzzles) {
-        (Some(t), _) => (t.squares(), t.move_list(), t.last_move()),
-        (_, Some(p)) => (p.squares(), p.move_list(), p.last_move()),
+    let desk = st.games.as_ref().filter(|_| st.screen == Screen::Games);
+    let review = desk.map(|d| &d.review);
+    let (squares, moves, last) = match (trainer, puzzles, review) {
+        (Some(t), _, _) => (t.squares(), t.move_list(), t.last_move()),
+        (_, Some(p), _) => (p.squares(), p.move_list(), p.last_move()),
+        // The whole game, so the list is filled in `games::show`.
+        (_, _, Some(g)) => (g.squares(), Vec::new(), g.last_move()),
         _ => (st.ctl.squares(), st.ctl.move_list(), st.ctl.last_move()),
     };
     let played = last.map_or(0, |(_, count)| count);
@@ -283,15 +294,20 @@ fn refresh(ui: &MainWindow, st: &State) {
     if let Some(p) = puzzles {
         puzzles::show(ui, p);
     }
+    ui.set_reviewing(review.is_some());
+    if let Some(g) = review {
+        games::show(ui, g);
+    }
     ui.set_status(st.ctl.status().into());
     ui.set_promoting(match st.screen {
         Screen::Game => st.ctl.promotion_pending(),
-        Screen::Learn => false, // the trainer never waits for a promotion
+        Screen::Learn | Screen::Games => false, // never wait for a promotion
         Screen::Puzzles => puzzles.is_some_and(PuzzleTrainer::promotion_pending),
     });
-    let to_move = match puzzles {
-        Some(p) => Some(p.solver()),
-        None => st.ctl.game().and_then(AnyGame::side_to_move),
+    let to_move = match (puzzles, review) {
+        (Some(p), _) => Some(p.solver()),
+        (_, Some(g)) => g.side_to_move(),
+        _ => st.ctl.game().and_then(AnyGame::side_to_move),
     };
     ui.set_white_to_move(to_move == Some(Color::White));
     ui.set_white_at_bottom(white_at_bottom);
@@ -320,6 +336,7 @@ fn move_row(line: &str) -> MoveRow {
         number: number.into(),
         white: white.into(),
         black: black.into(),
+        ..MoveRow::default()
     }
 }
 

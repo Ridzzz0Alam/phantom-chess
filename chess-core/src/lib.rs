@@ -20,6 +20,7 @@ pub mod ai;
 pub mod movegen;
 pub mod mv;
 pub mod outcome;
+pub mod pgn;
 pub mod piece;
 pub mod position;
 pub mod puzzle;

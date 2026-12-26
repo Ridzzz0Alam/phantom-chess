@@ -6,3 +6,8 @@ members = ["chess-core", "chess-tui", "chess-gui"]
 edition = "2024"
 version = "0.1.0"
 license = "MIT"
+
+# The engine is far too slow without optimisation, also in debug builds and tests.
+# Its overflow checks and debug assertions stay on.
+[profile.dev.package.chess-core]
+opt-level = 2

@@ -18,6 +18,9 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 const HEADER: &str = "phantom-chess puzzles 1";
+/// How the ids of puzzles from the player's own games start. They have no rating and
+/// are left out of the totals.
+pub const OWN_PREFIX: &str = "my-";
 const START_RATING: u32 = 600;
 /// A missed puzzle is dropped from review once it was solved after this wait.
 const LONGEST_WAIT_DAYS: u32 = 8;
@@ -69,8 +72,8 @@ impl PuzzleLog {
 
     /// How many puzzles were tried, and how many of them solved at the first try.
     pub fn totals(&self) -> (usize, usize) {
-        let solved = self.records.values().filter(|r| r.solved).count();
-        (self.records.len(), solved)
+        let rated = || self.records.iter().filter(|(id, _)| !is_own(id));
+        (rated().count(), rated().filter(|(_, r)| r.solved).count())
     }
 
     /// Whether the puzzle has been tried before.
@@ -89,17 +92,21 @@ impl PuzzleLog {
         Some(self.records.get(id)?.review?.wait_days)
     }
 
-    /// Notes a result. The first try changes the rating; a later one only the
-    /// review: solving doubles the wait (1, 2, 4, 8 days), missing resets it.
+    /// Notes a result. The first try changes the rating (except for own puzzles); a
+    /// later one only the review: solving it when it is due doubles the wait (1, 2, 4,
+    /// 8 days), missing resets it. Solving it earlier changes nothing.
     pub fn record(&mut self, id: &str, puzzle_rating: u32, solved: bool, now: u64) {
         let missed = Some(Review::after(1, now));
         match self.records.get_mut(id) {
             None => {
-                self.rating = self.rating_after(puzzle_rating, solved);
+                if !is_own(id) {
+                    self.rating = self.rating_after(puzzle_rating, solved);
+                }
                 let review = if solved { None } else { missed };
                 self.records
                     .insert(id.to_string(), Record { solved, review });
             }
+            Some(record) if solved && record.review.is_some_and(|r| r.due > now) => {}
             Some(record) if solved => {
                 record.review = record
                     .review
@@ -114,7 +121,7 @@ impl PuzzleLog {
     /// Elo: beating a hard puzzle earns more than an easy one. The first 20
     /// puzzles count double, to find the player's level quickly.
     fn rating_after(&self, puzzle_rating: u32, solved: bool) -> u32 {
-        let k = if self.records.len() < 20 { 40.0 } else { 20.0 };
+        let k = if self.totals().0 < 20 { 40.0 } else { 20.0 };
         let gap = f64::from(puzzle_rating) - f64::from(self.rating);
         let expected = 1.0 / (1.0 + 10f64.powf(gap / 400.0));
         let score = if solved { 1.0 } else { 0.0 };
@@ -167,6 +174,10 @@ impl Progress for PuzzleLog {
         }
         Err(rows.len() + 1) // no `end`: the file was cut off
     }
+}
+
+fn is_own(id: &str) -> bool {
+    id.starts_with(OWN_PREFIX)
 }
 
 fn parse_record(row: &str) -> Option<(&str, Record)> {

@@ -59,13 +59,13 @@ Rules for the book (enforced by `chess-core/tests/book.rs`):
 
 **Done when:** 20 puzzles can be solved in a row without leaving the board, and failed ones come back later.
 
-### Phase 4 — Learn from my own games
-- [ ] [Claude] PGN reader (SAN parsing already exists).
-- [ ] [Claude] Load a PGN file exported from chess.com. Fetching games by username is optional and only with the
-  owner's go-ahead, because it sends the username to chess.com.
-- [ ] [Claude] Show where the game left the opening book and what the book move was.
-- [ ] [Claude] Find blunders with the engine on the existing worker thread and turn them into puzzles. If the
-  built-in engine is too weak for this, call Stockfish as a separate program.
+### Phase 4 — Learn from my own games ✅
+- [x] [Claude] PGN reader (SAN parsing already exists).
+- [x] [Claude] Load a PGN file exported from chess.com. Fetching games by username is optional and only with the
+  owner's go-ahead, because it sends the username to chess.com. (Not built: files only, no network code.)
+- [x] [Claude] Show where the game left the opening book and what the book move was.
+- [x] [Claude] Find blunders with the engine on a worker thread (`AiWorker`, a second one) and turn them into puzzles.
+  The built-in engine is good enough at depth 5 (81% of known mistakes found, 0.5% false alarms); no Stockfish needed.
 
 ### Phase 5 — Endgames and progress
 - [ ] [Claude] Drills against the engine: K+Q v K, K+R v K, king and pawn endings.
@@ -99,3 +99,4 @@ Leave the London and Queen's Gambit until you want to open with 1.d4.
 2026-12-26 | claude-opus-5-6 | extra | chess.com-style 2D board, default. Pieces are our own drawings (scripts/draw-pieces.sh); chess.com's images are copyrighted.
 2026-12-26 | claude-opus-5-6 | extra | Window rebuilt after chess.com's layout: menu, player rows, one card per screen (play/learn/puzzles.slint, widgets.slint). Learn is now a Slint global. The move list uses SAN.
 2026-12-26 | claude-opus-5-6 | 2 | Saved opening progress and reviews: line_log.rs, trainer/review.rs, ui/learn.slint. Safe file handling moved from puzzle_log.rs to progress_file.rs (shared; puzzles.txt format unchanged). Checked in the real window.
+2026-12-26 | claude-opus-5-6 | 4 | Game review from PGN files: pgn.rs, games.rs + games/, own_puzzles.rs, puzzles/own.rs, bridge/games.rs, ui/games.slint; dependency rfd (file dialog). Depth 5, measured on the puzzle set (slow GUI test). Checked in the real window with sample files, not yet with a real chess.com download.

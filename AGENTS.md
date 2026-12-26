@@ -15,6 +15,7 @@ the turn order is enforced with **phantom types** (`Game<WhiteToMove>` / `Game<B
 cargo build --workspace
 cargo test --workspace                       # fast tests
 cargo test -p chess-core --release -- --ignored   # slow perft tests
+cargo test -p chess-gui --release -- --ignored    # slow: how well the engine finds mistakes
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all
 cargo run -p chess-tui
@@ -62,6 +63,9 @@ Before saying a task is done, **all four must pass**: build, test, clippy, fmt.
 | Puzzles: text, parser; picking script | `chess-core/data/puzzles.txt` (generated), `chess-core/src/puzzle.rs`; `scripts/pick-puzzles.sh` |
 | Learn mode logic; reviews; results file | `chess-gui/src/trainer.rs`; `chess-gui/src/trainer/review.rs`; `chess-gui/src/line_log.rs` |
 | Safe saving of progress files (shared) | `chess-gui/src/progress_file.rs` |
+| PGN reader | `chess-core/src/pgn.rs` |
+| Game review: state, engine jobs, explanations, book departure | `chess-gui/src/games.rs`, `chess-gui/src/games/*.rs`, `chess-gui/src/bridge/games.rs` |
+| Puzzles from own games: file; trainer part | `chess-gui/src/own_puzzles.rs`; `chess-gui/src/puzzles/own.rs` |
 | Puzzle trainer logic; rating, reviews, results file | `chess-gui/src/puzzles.rs`; `chess-gui/src/puzzle_log.rs` |
 | Macros `sq!`, `perft_tests!`, `pst!` | `chess-core/src/macros.rs` |
 | README link checker (run after moving code) | `scripts/check-readme-links.sh` |

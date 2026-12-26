@@ -5,7 +5,7 @@
 > right now* and *what to do next*. Update the "Current state" and "Next steps" sections at the end
 > of every session.
 
-_Last updated: 2026-12-26 (session 6: Phase 2, saved opening progress and reviews)_
+_Last updated: 2026-12-26 (session 6: Phase 2, opening progress and reviews; Phase 4, review of own games)_
 
 ## Current state
 - **The university project is finished and graded.** The project is now the owner's personal chess trainer;
@@ -15,21 +15,25 @@ _Last updated: 2026-12-26 (session 6: Phase 2, saved opening progress and review
   puzzles come back after 1, 2, 4, 8 days. Results are in `saves/puzzles.txt` (relative to the start folder).
 - **Phase 2 (remember openings) is done**: results per line in `saves/training.txt`, reviews after 1, 2, 4… 64 days,
   "Due today" button, lines learned per opening. Both trainers save through `progress_file.rs`.
-- The GUI follows chess.com's layout: menu (Play / Puzzles / Learn), board with player rows, one card per screen.
+- **Phase 4 (my own games) is done**: Games screen opens a PGN file, shows where the book ended, explains mistakes,
+  and turns them into puzzles (`saves/my-mistakes.txt`, results in `saves/puzzles.txt`).
+- Tried only with hand-written files in chess.com's format so far, not with a real download from chess.com.
+- The GUI follows chess.com's layout: menu (Play / Puzzles / Learn / Games), board with player rows, one card per screen.
   Shared widgets and colours are in `ui/widgets.slint`. Flat board by default, 3D from the menu; always dark.
 - Session 5's work (puzzles, new window) is committed and pushed to `main`. Session 6's work
-  (saved opening progress) is too.
+  (saved opening progress, then Phase 4) is too.
 - The repository is `Ridzzz0Alam/phantom-chess` (public). The old address, `Phantom-Chess-Game-Rust`, now leads to the
   unrelated `codeforces` project: never push chess there.
 
 ### How to run
-- `cargo run --release -p chess-gui`, then choose Play, Puzzles or Learn in the menu.
+- `cargo run --release -p chess-gui`, then choose Play, Puzzles, Learn or Games in the menu.
 - `cargo run -p chess-tui` for the terminal version (no Learn mode there yet). Press `?` for keys.
 
 ## Next steps
 1. **Owner:** use Learn, "Due today" and the puzzles for a few days, and note
    anything confusing.
-2. Phase 4: learn from my own games.
+2. **Owner:** open a real PGN download from chess.com in Games; report any game or explanation that looks wrong.
+3. Phase 5: endgame drills against the engine, progress page. Small extras are listed in PLAN.md.
 
 ## Session log
 - **2026-11-20**: Phases 1–7 in one session. Engine, FEN, move generation (perft-verified),
@@ -48,7 +52,20 @@ _Last updated: 2026-12-26 (session 6: Phase 2, saved opening progress and review
 - **2026-12-26 (session 6)**: Phase 2: `line_log.rs`, `trainer/review.rs`, and `progress_file.rs` (taken out of `puzzle_log.rs`).
   Tested in the real window, including a killed app, a cut-off file and an unreadable file.
 
+- **2026-12-26 (session 6, second part)**: Phase 4: `pgn.rs` (chess-core), `games.rs` + `games/`, `own_puzzles.rs`,
+  `puzzles/own.rs`, `bridge/games.rs`, `ui/games.slint`. New dependency `rfd` (file dialog). Tested in the real window.
+
 ## Decisions worth remembering
+- Game review never uses the network and never sends or stores player names; fetching games by username needs the
+  owner's explicit go-ahead first.
+- The player is the name found in most games of the file (at least two); with a single game the owner picks the side.
+- A move is a mistake if it costs 1.5 pawns or more *and* 12% winning chances, or misses mate in 1 or 2. So slips in
+  games that are already decided are not flagged. The thresholds are in `games/analysis.rs`; the slow GUI test guards them.
+- Own puzzles have ids starting with `my-`: no rating, not in the totals, due the day after they are added. Every move
+  about as good as the best one solves them; the opening book's move is preferred as "better move".
+- Solving any puzzle before it is due does not lengthen its wait (as with openings).
+- While the engine works, the bridge refreshes only what it found; refilling the game list broke its open drop-down.
+- `chess-core` is optimised in debug builds too (root `Cargo.toml`), otherwise the engine tests take a minute.
 - `Position::make_move` is **checked** (returns `Result<(), MoveError>`); the unchecked `apply` is `pub(crate)`.
 - FEN parsing is strict (one king each, no back-rank pawns, castling/ep must be consistent,
   side not to move can't be in check).
