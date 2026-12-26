@@ -88,6 +88,12 @@ impl Controller {
         self.game.as_ref().map(AnyGame::to_fen).unwrap_or_default()
     }
 
+    /// The latest move and how many moves have been played, if any.
+    pub fn last_move(&self) -> Option<(Move, usize)> {
+        let history = self.game.as_ref()?.history();
+        Some((*history.last()?, history.len()))
+    }
+
     /// Status-bar text.
     pub fn status(&self) -> &str {
         &self.status

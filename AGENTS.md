@@ -63,10 +63,10 @@ Before saying a task is done, **all four must pass**: build, test, clippy, fmt.
 | Macros `sq!`, `perft_tests!`, `pst!` | `chess-core/src/macros.rs` |
 | README link checker (run after moving code) | `scripts/check-readme-links.sh` |
 | TUI state / prompts / drawing / keys / save / errors | `chess-tui/src/{app,prompt,ui,input,save,error}.rs` |
-| GUI | `chess-gui/ui/board.slint`, `chess-gui/src/*.rs`, `chess-gui/src/bridge/learn.rs` |
+| GUI | `chess-gui/ui/board.slint` (window), `chess-gui/ui/boards.slint` (3D/2D boards), `chess-gui/src/*.rs`, `chess-gui/src/bridge/learn.rs` |
 
 ## Git & GitHub
-- Remote: `origin` = `git@github.com:Ridzzz0Alam/Phantom-Chess-Game-Rust.git`, branch `main`.
+- Remote: `origin` = `git@github.com:Ridzzz0Alam/phantom-chess.git`, branch `main`.
 - Commit or push only when the user asks. Run the four checks (build, test, clippy, fmt) before committing.
 - Commits are authored **only** by the repo owner's own git identity (`git config user.name` / `user.email`).
   Never change that identity and never pass `--author`.

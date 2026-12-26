@@ -7,9 +7,8 @@ Its headline feature is **phantom-type turns**: whose turn it is is part of the 
 A `Game<WhiteToMove>` can only turn into a `Game<BlackToMove>` (or a finished game) and back again,
 and playing a move *consumes* the old game. So code in which the same side moves twice does not compile.
 
-![The Slint GUI in a game against the computer](docs/screenshots/gui-vs-computer.png)
-<sub>The Slint GUI against the computer (depth 4). White's knight on b1 is selected; the dots mark its legal moves,
-yellow marks the computer's last move.</sub>
+![The 3D board in the Slint GUI](docs/screenshots/gui-3d.png)
+<sub>The 3D board. White's e4 pawn is selected (blue): the dot marks a move, the green frame a capture, and yellow the last move.</sub>
 
 The terminal UI plays the same engine in a terminal:
 
@@ -47,6 +46,7 @@ arrows/hjkl move · Enter select · : type move · u undo · ? help · q quit
 - [Architecture](#architecture)
 - [Rules implemented](#rules-implemented)
 - [Testing](#testing)
+- [Credits](#credits)
 - [Roadmap](#roadmap)
 
 ## Quick start
@@ -93,7 +93,9 @@ Every rejected move or bad input is explained in the status bar, e.g. *"e2e5 is 
 ## Graphical UI
 
 The GUI (`chess-gui`, Assignment 2) is written with [Slint](https://slint.dev).
-- **Click** a piece to select it; dots mark empty target squares and rings mark captures. Click a target to move,
+- **3D or 2D board**: a rendered wooden set, or a flat board like most chess sites; the button at the top right
+  switches. Pieces slide when they move.
+- **Click** a piece to select it; dots mark empty target squares and frames (rings in 2D) mark captures. Click a target to move,
   the piece again to deselect, or another of your pieces to switch. Illegal clicks explain why in the status line.
 - **Promotion** opens a chooser (Queen / Rook / Bishop / Knight / Cancel).
 - **New, Undo, Flip**; **Save / Load** use the name in the text box and the same `saves/<name>.fen` files as the TUI.
@@ -105,7 +107,7 @@ The GUI (`chess-gui`, Assignment 2) is written with [Slint](https://slint.dev).
 ![Choosing a promotion piece](docs/screenshots/gui-promotion.png)
 
 The GUI's game logic lives in a Slint-free [`Controller`](chess-gui/src/controller.rs) (unit-tested without a
-window). It keeps the game as `Option<AnyGame>` and [`take()`s it into `play`](chess-gui/src/controller.rs#L183),
+window). It keeps the game as `Option<AnyGame>` and [`take()`s it into `play`](chess-gui/src/controller.rs#L189),
 exactly like the TUI. [`bridge.rs`](chess-gui/src/bridge.rs) only copies the controller's state into Slint models
 and turns clicks into controller calls.
 
@@ -204,10 +206,10 @@ Four doc tests prove that wrong code is rejected. Run them with `cargo test -p c
 | **Phantom type parameters** | [`Game<S>` with `PhantomData<S>`](chess-core/src/game.rs#L86), [sealed `Side` trait](chess-core/src/game.rs#L40), [`play` consumes `self`](chess-core/src/game.rs#L215), [`compile_fail` proof](chess-core/src/game.rs#L195), [`AnyGame` boundary](chess-core/src/game/any_game.rs#L19) |
 | **TryFrom / TryInto** | [`Square: TryFrom<&str>`](chess-core/src/square.rs#L81) (`"e4"`), [`Square: TryFrom<u8>`](chess-core/src/square.rs#L106), [`Move: TryFrom<&str>`](chess-core/src/mv.rs#L52) (`"e7e8q"`), [`PieceKind: TryFrom<char>`](chess-core/src/piece.rs#L67), [`Piece: TryFrom<char>`](chess-core/src/piece.rs#L143), [`Position: TryFrom<&str>`](chess-core/src/fen.rs#L28) (FEN), [`text.try_into()?` in the TUI](chess-tui/src/prompt.rs#L69) |
 | **Error handling** | Hand-written [`ParseError`](chess-core/src/error.rs#L10), [`FenError`](chess-core/src/error.rs#L35), [`MoveError`](chess-core/src/error.rs#L84) with `Display` + `std::error::Error`; [`From<ParseError> for FenError`](chess-core/src/error.rs#L72) so [`Piece::try_from(c)?`](chess-core/src/fen.rs#L140) works inside FEN parsing; the TUI's [`AppError`](chess-tui/src/error.rs#L9) wraps `io::Error` + all engine errors via [`From`](chess-tui/src/error.rs#L55); [`run_command`](chess-tui/src/prompt.rs#L63) uses `?` throughout; the GUI's [`SaveError`](chess-gui/src/save.rs#L14) does the same with [`From<io::Error>`](chess-gui/src/save.rs#L37) |
-| **Closures / higher-order functions** | Legal moves = [pseudo-legal moves filtered by a closure](chess-core/src/movegen.rs#L107); [iterator pipeline for knight/king moves](chess-core/src/movegen.rs#L179); [promotion-expanding closure](chess-core/src/movegen.rs#L213); key bindings are a [table of boxed closures](chess-tui/src/input.rs#L12) built by the HOF [`move_cursor` that returns a closure](chess-tui/src/input.rs#L42); the help screen is [generated from that table](chess-tui/src/ui.rs#L283); the app's [`update` takes a closure](chess-tui/src/app.rs#L133) to move the game in and out of `Option`; the AI's [`search_with`](chess-core/src/ai.rs#L67) takes a progress callback; [MVV-LVA ordering](chess-core/src/ai.rs#L253) sorts by a closure key; the GUI wraps controller methods into Slint callbacks with the HOFs [`action`](chess-gui/src/bridge.rs#L179) and [`with_name`](chess-gui/src/bridge.rs#L189) |
+| **Closures / higher-order functions** | Legal moves = [pseudo-legal moves filtered by a closure](chess-core/src/movegen.rs#L107); [iterator pipeline for knight/king moves](chess-core/src/movegen.rs#L179); [promotion-expanding closure](chess-core/src/movegen.rs#L213); key bindings are a [table of boxed closures](chess-tui/src/input.rs#L12) built by the HOF [`move_cursor` that returns a closure](chess-tui/src/input.rs#L42); the help screen is [generated from that table](chess-tui/src/ui.rs#L283); the app's [`update` takes a closure](chess-tui/src/app.rs#L133) to move the game in and out of `Option`; the AI's [`search_with`](chess-core/src/ai.rs#L67) takes a progress callback; [MVV-LVA ordering](chess-core/src/ai.rs#L253) sorts by a closure key; the GUI wraps controller methods into Slint callbacks with the HOFs [`action`](chess-gui/src/bridge.rs#L182) and [`with_name`](chess-gui/src/bridge.rs#L192) |
 | **`macro_rules!`** (Assignment 2) | [`sq!(e4)`](chess-core/src/macros.rs#L24): a `Square` literal checked at compile time ([`sq!(z9)` fails to build](chess-core/src/macros.rs#L20)), built on the [`const fn` parser](chess-core/src/square.rs#L93) and [used in the TUI](chess-tui/src/app.rs#L53); [`perft_tests!`](chess-core/src/macros.rs#L49) generates [one `#[test]` per perft line](chess-core/tests/perft.rs#L15) (with `#[ignore]` passed through); [`pst!`](chess-core/src/macros.rs#L92) writes 8×8 piece-square tables rank 8 on top, converted by a [`const fn`](chess-core/src/macros.rs#L101) and [used for the AI's evaluation](chess-core/src/ai/eval.rs#L27) |
 | **`Arc` / shared-state concurrency** (Assignment 2) | The AI worker shares [`Arc<Mutex<SearchInfo>>`](chess-gui/src/ai_worker.rs#L43) (live progress) and an [`Arc<AtomicBool>` stop flag](chess-gui/src/ai_worker.rs#L44) with the GUI thread; the progress is [cloned into the thread](chess-gui/src/ai_worker.rs#L59) and each request gets [its own flag](chess-gui/src/ai_worker.rs#L95); the search [polls the flag](chess-core/src/ai.rs#L121); the GUI reads progress with a [non-blocking `try_lock`](chess-gui/src/ai_worker.rs#L118); the worker [joins on drop](chess-gui/src/ai_worker.rs#L127). A [core test](chess-core/src/ai.rs#L324) stops a search from another thread through an `Arc` |
-| **`while let`** (Assignment 2) | The worker's message loop [`while let Ok(req) = request_rx.recv()`](chess-gui/src/ai_worker.rs#L63) runs until the GUI drops its sender; the GUI drains replies with [`while let Some(reply) = self.worker.try_reply()`](chess-gui/src/bridge.rs#L62); the TUI's [undo everything](chess-tui/src/app.rs#L297) |
+| **`while let`** (Assignment 2) | The worker's message loop [`while let Ok(req) = request_rx.recv()`](chess-gui/src/ai_worker.rs#L63) runs until the GUI drops its sender; the GUI drains replies with [`while let Some(reply) = self.worker.try_reply()`](chess-gui/src/bridge.rs#L64); the TUI's [undo everything](chess-tui/src/app.rs#L297) |
 
 Not required, but used: `Rc<RefCell<…>>` for the GUI's single-threaded shared state, `mpsc` channels,
 `HashMap` for repetition counts, `std::hash` for position keys, `#[must_use]`, `#[expect(lint, reason)]`,
@@ -234,7 +236,9 @@ phantom-chess/                Cargo workspace
 ├── chess-tui/                terminal front-end (Ratatui)
 │   └── src/  main.rs app.rs prompt.rs input.rs ui.rs save.rs error.rs
 └── chess-gui/                graphical front-end (Slint, Assignment 2)
-    ├── ui/board.slint        the window: board cells, side panel, promotion chooser
+    ├── ui/board.slint        the window: side panels, promotion chooser
+    ├── ui/boards.slint       the 3D and 2D boards
+    ├── ui/images/            3D pieces and board (MIT, see LICENSE.txt there)
     └── src/  main.rs
               controller.rs   GUI game state, no Slint (unit-tested)
               bridge.rs       Slint models + callbacks; talks to the AI worker
@@ -320,6 +324,11 @@ cargo fmt --all -- --check
 - **Learn mode** ([`trainer_tests.rs`](chess-gui/src/trainer_tests.rs)): every line can be practised to the end;
   wrong moves, illegal moves, hints and the opponent's choice of lines.
 - **Macros**: `sq!` matches runtime parsing on all 64 squares; `pst!` puts rank 8 at the top.
+
+## Credits
+
+The 3D pieces and wooden board are from [Staunton-Pieces](https://github.com/clarkerubber/Staunton-Pieces) by
+clarkerubber ([MIT licence](chess-gui/ui/images/LICENSE.txt)).
 
 ## Roadmap
 

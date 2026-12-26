@@ -6,7 +6,7 @@
 
 use crate::controller::{Controller, SquareView};
 use chess_core::book::{Line, Opening, Step};
-use chess_core::{AnyGame, Color, Square};
+use chess_core::{AnyGame, Color, Move, Square};
 
 /// What the learner is doing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -125,6 +125,11 @@ impl Trainer {
     /// The board as the view draws it.
     pub fn squares(&self) -> Vec<SquareView> {
         self.board.squares()
+    }
+
+    /// The latest move and how many moves have been played, if any.
+    pub fn last_move(&self) -> Option<(Move, usize)> {
+        self.board.last_move()
     }
 
     /// The moves on the board in standard notation, one full move per entry.
@@ -367,7 +372,7 @@ impl Trainer {
         &self.current_line().steps
     }
 
-    fn history(&self) -> &[chess_core::Move] {
+    fn history(&self) -> &[Move] {
         self.board.game().map(AnyGame::history).unwrap_or_default()
     }
 }

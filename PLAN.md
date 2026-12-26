@@ -73,7 +73,9 @@ Today ticks and counts are lost when the window closes.
 ### Small extras (any time)
 - [ ] [Light] Game-over overlay in the GUI.
 - [ ] [Light] Use SAN in the normal game's move list (`Position::to_san`).
-- [ ] [Light] SVG pieces (check and credit the licence).
+- [x] [Claude] Realistic 3D board (`chess-gui/ui/boards.slint`), 2D switch, sliding pieces.
+- [ ] [Light] Remember the 2D/3D choice; choice of board and piece styles (Staunton-Pieces has more).
+- [ ] [Light] Move and capture sounds.
 - [ ] [Claude] Learn mode in the terminal version (the book is already in `chess-core`).
 - [ ] [Light] More openings: Vienna Game, Four Knights and Scotch as White; replies to 1.e3 and 1.Nf3 as Black.
 
@@ -90,3 +92,4 @@ Leave the London and Queen's Gambit until you want to open with 1.d4.
 ## 4. Progress Log
 <!-- One line per finished task: YYYY-MM-DD | model | phase.task | note -->
 2026-12-26 | claude-opus-5-6 | 1 | Learn mode in the GUI; new modules san.rs, book.rs, trainer.rs, bridge/learn.rs. Frequencies: first 90 MB of the Lichess 2026-10 file, both players < 1000, no bullet. Checked by hand in the real window.
+2026-12-26 | claude-opus-5-6 | extra | 3D board from pre-rendered MIT images (fixed camera, not a rotatable scene). Squares and pieces are separate layers; `slide-cols/rows` in SquareData animate only a newly played move (`State::shown`).

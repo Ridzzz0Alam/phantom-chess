@@ -14,9 +14,9 @@ use crate::controller::{Controller, SquareView};
 use crate::save::SAVE_DIR;
 use crate::trainer::Trainer;
 use chess_core::ai::{MATE, SearchInfo};
-use chess_core::{Color, Piece, PieceKind};
+use chess_core::{Color, Move, Piece, PieceKind, Square};
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::Path;
 use std::rc::Rc;
 use std::time::Duration;
@@ -35,6 +35,8 @@ struct State {
     trainer: Option<Trainer>,
     /// Whether the window shows the trainer instead of the game.
     learning: bool,
+    /// What the board last showed: Learn mode or not, and how many moves.
+    shown: Cell<(bool, usize)>,
     squares: Rc<VecModel<SquareData>>,
     moves: Rc<VecModel<SharedString>>,
 }
@@ -87,6 +89,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
         ai_note_fen: None,
         trainer: None,
         learning: false,
+        shown: Cell::new((false, 0)),
         squares: Rc::new(VecModel::default()),
         moves: Rc::new(VecModel::default()),
     }));
@@ -221,11 +224,24 @@ fn update(ui: &MainWindow, state: &Shared, f: impl FnOnce(&mut Controller)) {
 /// Copies the controller's state into the window's properties and models.
 fn refresh(ui: &MainWindow, st: &State) {
     let trainer = st.trainer.as_ref().filter(|_| st.learning);
-    let (squares, moves) = match trainer {
-        Some(t) => (t.squares(), t.move_list()),
-        None => (st.ctl.squares(), st.ctl.move_list()),
+    let (squares, moves, last) = match trainer {
+        Some(t) => (t.squares(), t.move_list(), t.last_move()),
+        None => (st.ctl.squares(), st.ctl.move_list(), st.ctl.last_move()),
     };
-    let squares: Vec<SquareData> = squares.iter().map(square_data).collect();
+    let played = last.map_or(0, |(_, count)| count);
+    let (mode_before, played_before) = st.shown.replace((st.learning, played));
+    let is_new = mode_before == st.learning && played > played_before;
+    let slide = last
+        .filter(|_| is_new)
+        .and_then(|(mv, _)| slide_from(&squares, mv));
+    let squares: Vec<SquareData> = squares
+        .iter()
+        .map(|v| SquareData {
+            slide_cols: slide.filter(|s| s.0 == v.square).map_or(0, |s| s.1),
+            slide_rows: slide.filter(|s| s.0 == v.square).map_or(0, |s| s.2),
+            ..square_data(v)
+        })
+        .collect();
     st.squares.set_vec(squares);
     let moves: Vec<SharedString> = moves.into_iter().map(Into::into).collect();
     st.moves.set_vec(moves);
@@ -238,6 +254,18 @@ fn refresh(ui: &MainWindow, st: &State) {
     ui.set_thinking(st.ctl.thinking());
     ui.set_vs_ai(st.ctl.computer_side().is_some());
     ui.set_depth(f32::from(st.ctl.depth()));
+}
+
+/// Where the piece that just moved slides in from: its square now, and how many
+/// columns and rows away it started on the board as displayed.
+fn slide_from(squares: &[SquareView], mv: Move) -> Option<(Square, i32, i32)> {
+    let from = squares.iter().find(|v| v.square == mv.from)?;
+    let to = squares.iter().find(|v| v.square == mv.to)?;
+    Some((
+        mv.to,
+        i32::from(from.col) - i32::from(to.col),
+        i32::from(from.row) - i32::from(to.row),
+    ))
 }
 
 /// A Slint model holding `items`.
@@ -256,6 +284,10 @@ fn square_data(v: &SquareView) -> SquareData {
         index: i32::from(u8::from(v.square)),
         row: i32::from(v.row),
         col: i32::from(v.col),
+        kind: v
+            .piece
+            .map(|p| SharedString::from(p.kind.to_char().to_string()))
+            .unwrap_or_default(),
         glyph: v
             .piece
             .map(|p| glyph(Piece::new(Color::Black, p.kind)))
@@ -273,6 +305,8 @@ fn square_data(v: &SquareView) -> SquareData {
         check: v.check,
         file_label: label(v.file_label),
         rank_label: label(v.rank_label),
+        slide_cols: 0,
+        slide_rows: 0,
     }
 }
 

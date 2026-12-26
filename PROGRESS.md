@@ -11,7 +11,9 @@ _Last updated: 2026-12-26 (session 4: Learn mode)_
 - **The university project is finished and graded.** The project is now the owner's personal chess trainer;
   the roadmap is the new PLAN.md. The idea of replacing chess with a space shooter (PLAN2.md) is dropped.
 - **Phase 1 (Learn openings) is done** in the GUI: 13 openings, 51 lines, study and practice modes.
-- Session 4's changes are **not committed yet**.
+- The GUI has a realistic 3D board with a 2D switch.
+- The repository is `Ridzzz0Alam/phantom-chess` (public). The old address, `Phantom-Chess-Game-Rust`, now leads to the
+  unrelated `codeforces` project: never push chess there.
 
 ### How to run
 - `cargo run --release -p chess-gui`, then press **Learn openings**.
@@ -57,8 +59,6 @@ _Last updated: 2026-12-26 (session 4: Learn mode)_
 - Opening frequencies come from the Lichess monthly archive: the live explorer API now needs a login.
 
 ## Open questions for the owner
-- Commit email `ridwan0gts@gmail.com` must be added to the GitHub account for commits to count on
-  the profile (or switch the repo to the `…@users.noreply.github.com` address).
 - Strict FEN validation vs. silently fixing sloppy castling/ep fields: currently strict.
 - `Cargo.toml` declares `license = "MIT"` (added in Phase 1) but there is no LICENSE file: confirm the
   licence or remove the field.
