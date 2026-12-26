@@ -5,39 +5,22 @@
 > right now* and *what to do next*. Update the "Current state" and "Next steps" sections at the end
 > of every session.
 
-_Last updated: 2026-11-28 (end of session 2)_
+_Last updated: 2026-12-26 (session 4: Learn mode)_
 
 ## Current state
-
-| Phase | Status |
-|---|---|
-| 1. Workspace & primitives | ✅ done |
-| 2. Board, Position, FEN | ✅ done |
-| 3. Move generation, perft | ✅ done (perft d1–d4 all match) |
-| 4. Phantom-type game layer | ✅ done |
-| 5. Terminal UI (Ratatui) | ✅ done |
-| 6. A1 polish & hand-in | ✅ done (README, docs, review) |
-| 7. macro_rules! (`sq!`, `perft_tests!`, `pst!`) | ✅ done |
-| 8. AI opponent (Arc, while let) | ✅ done (optional TUI `a` key still open, [Light]) |
-| 9. Slint GUI | ✅ done ([Light] game-over overlay left) |
-| 10. A2 hand-in | ✅ done (README, screenshots, final review) |
-
-All phases (1–10) are committed and pushed to `origin/main` (latest: `080c5f1`).
-**Both assignments are feature-complete.**
-198 tests pass (+5 slow perft tests with `--release -- --ignored`); clippy, fmt and `cargo doc`
-(warnings as errors) are clean. `cargo run -p chess-gui` opens the Slint window (first build of Slint takes ~6 min).
+- **The university project is finished and graded.** The project is now the owner's personal chess trainer;
+  the roadmap is the new PLAN.md. The idea of replacing chess with a space shooter (PLAN2.md) is dropped.
+- **Phase 1 (Learn openings) is done** in the GUI: 13 openings, 51 lines, study and practice modes.
+- Session 4's changes are **not committed yet**.
 
 ### How to run
-- `cargo run -p chess-tui` (or `cargo run -p chess-tui -- "<FEN>"`). Press `?` in the app for keys.
-- Keys: arrows/hjkl cursor, Enter/Space select+move, `:` type move or `fen <FEN>`, `u` undo, `U` undo all,
-  `f` flip, `g` glyphs/letters, `n` new, `s` save, `o` load, `r` resign, `d` draw, `?` help, `q` quit.
+- `cargo run --release -p chess-gui`, then press **Learn openings**.
+- `cargo run -p chess-tui` for the terminal version (no Learn mode there yet). Press `?` for keys.
 
 ## Next steps
-1. **Owner:** play a full game in the GUI (`cargo run --release -p chess-gui`) and the TUI, read the new README
-   sections ("Graphical UI", "Computer opponent") before the hand-in.
-2. Optional [Light] extras (specs in PLAN.md): GUI game-over overlay (Phase 9), TUI `a` key vs computer (Phase 8),
-   SVG piece graphics. If any of these lands, re-run `sh scripts/check-readme-links.sh`.
-3. Defence prep: PLAN.md §7 demo script; the README thread diagram explains the AI worker.
+1. **Owner:** try Learn mode, starting with the Italian Game, and note anything confusing.
+2. Phase 2: save training progress and add spaced repetition.
+3. Phase 3: tactics trainer (the most useful for rating).
 
 ## Session log
 - **2026-11-20**: Phases 1–7 in one session. Engine, FEN, move generation (perft-verified),
@@ -47,6 +30,10 @@ All phases (1–10) are committed and pushed to `origin/main` (latest: `080c5f1`
   quiescence, `pst!` tables) and `chess-gui/src/ai_worker.rs` (thread, two channels, Arc stop flag, Arc<Mutex> progress).
   Then Phase 9: Slint GUI (`ui/board.slint`, `controller.rs`, `bridge.rs`, `save.rs`), checked in the real window.
   Then Phase 10: final review (try_lock progress, try_borrow_mut), README for A2, GUI screenshots.
+- **2026-12-02**: No code changes. Recap, then reviewed PLAN2.md (possible replacement project); notes in
+  "Project switch discussion" above. Waiting on the owner's answers before doing anything.
+- **2026-12-26**: Project graded. New PLAN.md, PLAN2.md removed. Built Learn mode: `san.rs`, `book.rs` + `data/openings.txt`
+  (chess-core), `trainer.rs`, `bridge/learn.rs` (chess-gui). Checked in the real window.
 
 ## Decisions worth remembering
 - `Position::make_move` is **checked** (returns `Result<(), MoveError>`); the unchecked `apply` is `pub(crate)`.
@@ -64,6 +51,10 @@ All phases (1–10) are committed and pushed to `origin/main` (latest: `080c5f1`
 - GUI: `controller.rs` is Slint-free (unit-tested); `bridge.rs` only maps it to Slint. Computer plays the side
   at the top of the board; human clicks are ignored while it thinks.
 - Git: commits authored only by the owner; no AI co-author lines (see AGENTS.md → Git & GitHub).
+
+- Learn mode has its own `Controller` for its board, so the game in progress is never touched.
+- The opening book allows one answer per position for the learner; only the opponent branches.
+- Opening frequencies come from the Lichess monthly archive: the live explorer API now needs a login.
 
 ## Open questions for the owner
 - Commit email `ridwan0gts@gmail.com` must be added to the GitHub account for commits to count on

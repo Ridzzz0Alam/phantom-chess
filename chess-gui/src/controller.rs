@@ -79,7 +79,6 @@ impl Controller {
     }
 
     /// The current game (always `Some` except in the middle of a move).
-    #[cfg(test)]
     pub fn game(&self) -> Option<&AnyGame> {
         self.game.as_ref()
     }
@@ -92,6 +91,11 @@ impl Controller {
     /// Status-bar text.
     pub fn status(&self) -> &str {
         &self.status
+    }
+
+    /// Replaces the status-bar text.
+    pub fn set_status(&mut self, status: String) {
+        self.status = status;
     }
 
     /// Whether a promotion piece is being chosen.
@@ -174,7 +178,7 @@ impl Controller {
     }
 
     /// Plays `mv` for the side to move, keeping the old game for undo.
-    fn play(&mut self, mv: Move) {
+    pub fn play(&mut self, mv: Move) {
         self.selected = None;
         let Some(game) = self.game.take() else { return };
         let mover = game.side_to_move();

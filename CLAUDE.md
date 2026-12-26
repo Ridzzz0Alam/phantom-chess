@@ -24,7 +24,7 @@ thread (Arc / channels), and the Slint bridge. [Light] tasks are normally done b
   against known-good values to find the buggy move type. Don't guess-and-rerun.
 
 ### Design guard rails
-- `Game<S>::play(self, mv) -> Result<Played<S::Next>, (Self, MoveError)>`: it consumes `self` and returns the game on error. Keep this signature; it's the centrepiece of the assignment.
+- `Game<S>::play(self, mv) -> Result<Played<S::Next>, (Self, MoveError)>`: it consumes `self` and returns the game on error. Keep this signature; it's the centrepiece of the design.
 - `Position` is the untyped engine; `Game<S>` is a thin typestate wrapper over it. Don't duplicate rules logic in `game.rs`.
 - `AnyGame` is the only runtime boundary. The UI stores `Option<AnyGame>` and uses `take()` to move it into `play`.
 - AI threading (A2): never hold the `Mutex` during search; the GUI thread must never block on the worker.

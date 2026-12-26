@@ -1,6 +1,6 @@
 //! Move generation, attack detection, legality checks and perft.
 //!
-//! Strategy (PLAN §3.5): generate pseudo-legal moves per piece, then keep only the
+//! Strategy: generate pseudo-legal moves per piece, then keep only the
 //! moves after which the mover's king is not attacked. Castling additionally
 //! requires that the king's start, transit and destination squares are safe.
 

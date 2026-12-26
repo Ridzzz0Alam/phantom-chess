@@ -8,6 +8,7 @@
 #![warn(missing_docs)]
 
 pub mod board;
+pub mod book;
 pub mod color;
 pub mod error;
 pub mod fen;
@@ -21,6 +22,7 @@ pub mod mv;
 pub mod outcome;
 pub mod piece;
 pub mod position;
+pub mod san;
 pub mod square;
 
 pub use board::Board;

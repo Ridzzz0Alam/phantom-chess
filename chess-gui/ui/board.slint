@@ -1,7 +1,7 @@
 // phantom-chess GUI. All game logic lives in Rust (controller.rs); this file
 // only draws the state it is given and forwards clicks as callbacks.
 
-import { Button, CheckBox, Slider, LineEdit, ListView, HorizontalBox, VerticalBox, GroupBox, Palette } from "std-widgets.slint";
+import { Button, CheckBox, Slider, LineEdit, ListView, ComboBox, HorizontalBox, VerticalBox, GroupBox, Palette } from "std-widgets.slint";
 
 // One board cell, already in display order (row 0 = top).
 export struct SquareData {
@@ -106,6 +106,28 @@ export component MainWindow inherits Window {
     in-out property <float> depth: 4;
     in-out property <string> save-name: "game";
 
+    // Learn mode (bridge/learn.rs)
+    in property <bool> learning;
+    in property <[string]> learn-openings;
+    in-out property <int> learn-opening;
+    in property <[string]> learn-lines;
+    in-out property <int> learn-line;
+    in property <string> learn-about;
+    in property <string> learn-message;
+    in property <string> learn-progress;
+    in property <bool> learn-practising;
+    in property <bool> learn-finished;
+
+    callback learn-open();
+    callback learn-close();
+    callback learn-opening-chosen(int);
+    callback learn-line-chosen(int);
+    callback learn-study();
+    callback learn-next();
+    callback learn-back();
+    callback learn-practise();
+    callback learn-hint();
+
     callback square-clicked(int);
     callback promote(string);      // "q", "r", "b", "n", or "" to cancel
     callback new-game();
@@ -135,9 +157,92 @@ export component MainWindow inherits Window {
             }
         }
 
-        VerticalBox {
+        if root.learning: VerticalBox {
             width: 340px;
             alignment: start;
+
+            HorizontalBox {
+                padding: 0;
+                Text {
+                    text: "Learn openings";
+                    font-size: 18px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                Button { text: "Back to game"; clicked => { root.learn-close(); } }
+            }
+            ComboBox {
+                model: root.learn-openings;
+                current-index <=> root.learn-opening;
+                selected => { root.learn-opening-chosen(self.current-index); }
+            }
+            Text {
+                text: root.learn-about;
+                wrap: word-wrap;
+                color: #808080;
+            }
+            // The line's name would give the answer away while practising.
+            if !root.learn-practising: ComboBox {
+                model: root.learn-lines;
+                current-index <=> root.learn-line;
+                selected => { root.learn-line-chosen(self.current-index); }
+            }
+            // Same height as the drop-down, so the buttons below stay put.
+            if root.learn-practising: Text {
+                height: 32px;
+                text: "Which line? Watch your opponent's moves.";
+                vertical-alignment: center;
+                color: #808080;
+            }
+            HorizontalBox {
+                padding: 0;
+                if !root.learn-practising: Button { text: "Back"; clicked => { root.learn-back(); } }
+                if !root.learn-practising: Button {
+                    text: "Next";
+                    enabled: !root.learn-finished;
+                    clicked => { root.learn-next(); }
+                }
+                if root.learn-practising: Button { text: "Study"; clicked => { root.learn-study(); } }
+                if root.learn-practising: Button {
+                    text: "Hint";
+                    enabled: !root.learn-finished;
+                    clicked => { root.learn-hint(); }
+                }
+                Button {
+                    text: root.learn-practising && !root.learn-finished ? "Restart" : "Practise";
+                    primary: true;
+                    clicked => { root.learn-practise(); }
+                }
+            }
+            Text {
+                text: root.learn-message;
+                wrap: word-wrap;
+                font-size: 15px;
+                font-weight: 600;
+                min-height: 110px;
+            }
+            Text { text: root.learn-progress; color: #808080; }
+            GroupBox {
+                title: "Moves";
+                ListView {
+                    min-height: 130px;
+                    for line in root.moves: Text {
+                        text: line;
+                        font-family: "Consolas";
+                    }
+                }
+            }
+        }
+
+        if !root.learning: VerticalBox {
+            width: 340px;
+            alignment: start;
+
+            Button {
+                text: "Learn openings";
+                primary: true;
+                clicked => { root.learn-open(); }
+            }
 
             Text {
                 text: root.status;

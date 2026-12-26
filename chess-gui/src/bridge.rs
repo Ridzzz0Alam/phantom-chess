@@ -1,14 +1,18 @@
 //! Glue between the Slint window (`ui/board.slint`) and the Rust side:
-//! [`Controller`] for the game, [`AiWorker`] for the computer.
+//! [`Controller`] for the game, [`AiWorker`] for the computer, and (in
+//! `bridge/learn.rs`) [`Trainer`] for Learn mode.
 //!
 //! Threading: everything here runs on the GUI thread. The AI thread never
 //! touches the window; when a search ends, its notify closure posts
 //! `ai-finished` into the event loop (`upgrade_in_event_loop`), and that
 //! handler collects the reply with the non-blocking `try_reply`.
 
+mod learn;
+
 use crate::ai_worker::{AiWorker, RequestId};
 use crate::controller::{Controller, SquareView};
 use crate::save::SAVE_DIR;
+use crate::trainer::Trainer;
 use chess_core::ai::{MATE, SearchInfo};
 use chess_core::{Color, Piece, PieceKind};
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
@@ -27,6 +31,10 @@ struct State {
     pending: Option<RequestId>,
     /// FEN of the position the "Computer played …" line describes.
     ai_note_fen: Option<String>,
+    /// Learn mode, created on first use; it keeps its own board.
+    trainer: Option<Trainer>,
+    /// Whether the window shows the trainer instead of the game.
+    learning: bool,
     squares: Rc<VecModel<SquareData>>,
     moves: Rc<VecModel<SharedString>>,
 }
@@ -77,6 +85,8 @@ pub fn run() -> Result<(), slint::PlatformError> {
         worker,
         pending: None,
         ai_note_fen: None,
+        trainer: None,
+        learning: false,
         squares: Rc::new(VecModel::default()),
         moves: Rc::new(VecModel::default()),
     }));
@@ -87,6 +97,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
         refresh(&ui, &st);
     }
 
+    learn::connect(&ui, &state);
     ui.on_new_game(action(&ui, &state, Controller::new_game));
     ui.on_undo(action(&ui, &state, Controller::undo));
     ui.on_flip(action(&ui, &state, Controller::flip));
@@ -97,7 +108,11 @@ pub fn run() -> Result<(), slint::PlatformError> {
     ui.on_square_clicked(move |index| {
         let square = u8::try_from(index).ok().and_then(|i| i.try_into().ok());
         if let (Some(ui), Some(square)) = (w.upgrade(), square) {
-            update(&ui, &s, |ctl| ctl.click(square));
+            if ui.get_learning() {
+                learn::update(&ui, &s, |t| t.click(square));
+            } else {
+                update(&ui, &s, |ctl| ctl.click(square));
+            }
         }
     });
 
@@ -205,15 +220,30 @@ fn update(ui: &MainWindow, state: &Shared, f: impl FnOnce(&mut Controller)) {
 
 /// Copies the controller's state into the window's properties and models.
 fn refresh(ui: &MainWindow, st: &State) {
-    let squares: Vec<SquareData> = st.ctl.squares().iter().map(square_data).collect();
+    let trainer = st.trainer.as_ref().filter(|_| st.learning);
+    let (squares, moves) = match trainer {
+        Some(t) => (t.squares(), t.move_list()),
+        None => (st.ctl.squares(), st.ctl.move_list()),
+    };
+    let squares: Vec<SquareData> = squares.iter().map(square_data).collect();
     st.squares.set_vec(squares);
-    let moves: Vec<SharedString> = st.ctl.move_list().into_iter().map(Into::into).collect();
+    let moves: Vec<SharedString> = moves.into_iter().map(Into::into).collect();
     st.moves.set_vec(moves);
+    ui.set_learning(trainer.is_some());
+    if let Some(t) = trainer {
+        learn::show(ui, t);
+    }
     ui.set_status(st.ctl.status().into());
-    ui.set_promoting(st.ctl.promotion_pending());
+    ui.set_promoting(st.ctl.promotion_pending() && !st.learning);
     ui.set_thinking(st.ctl.thinking());
     ui.set_vs_ai(st.ctl.computer_side().is_some());
     ui.set_depth(f32::from(st.ctl.depth()));
+}
+
+/// A Slint model holding `items`.
+fn string_model(items: Vec<String>) -> ModelRc<SharedString> {
+    let items: Vec<SharedString> = items.into_iter().map(Into::into).collect();
+    ModelRc::from(Rc::new(VecModel::from(items)))
 }
 
 /// Converts the Slint-free [`SquareView`] into the generated `SquareData` struct.

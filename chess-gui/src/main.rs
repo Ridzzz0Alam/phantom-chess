@@ -7,6 +7,7 @@ mod ai_worker;
 mod bridge;
 mod controller;
 mod save;
+mod trainer;
 
 fn main() -> Result<(), slint::PlatformError> {
     bridge::run()
