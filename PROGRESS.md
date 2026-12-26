@@ -60,8 +60,6 @@ _Last updated: 2026-12-26 (session 4: Learn mode)_
 
 ## Open questions for the owner
 - Strict FEN validation vs. silently fixing sloppy castling/ep fields: currently strict.
-- `Cargo.toml` declares `license = "MIT"` (added in Phase 1) but there is no LICENSE file: confirm the
-  licence or remove the field.
 - README links point at line numbers; after moving code run `sh scripts/check-readme-links.sh` and fix
   any link whose printed line is wrong.
 
