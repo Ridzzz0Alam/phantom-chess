@@ -147,12 +147,14 @@ fn book_departures_name_who_left_and_what_to_play() {
         let d = g.review().unwrap().departure.clone().unwrap();
         (d.plies, d.text)
     };
-    let (plies, me) = text("1. e4 e5 2. Nf3 Nc6 3. d4 exd4", Color::White);
-    assert_eq!(plies, 4);
+    let (plies, me) = text("1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. a3", Color::White);
+    assert_eq!(plies, 6);
     assert!(
-        me.contains("(Italian Game). You played d4; the book's move is Bc4."),
+        me.contains("(Italian Game). You played a3; the book's move is d3."),
         "{me}"
     );
+    let (plies, _) = text("1. e4 e5 2. Nf3 Nc6 3. d4 exd4", Color::White);
+    assert_eq!(plies, 6, "the Scotch is in the book too");
     let (plies, them) = text("1. e4 a6 2. d4", Color::White);
     assert_eq!(plies, 1);
     assert!(

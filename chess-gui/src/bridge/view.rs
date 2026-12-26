@@ -95,6 +95,7 @@ pub(super) fn refresh(ui: &MainWindow, st: &State) {
             st.ctl.game().and_then(AnyGame::side_to_move)
         }
     };
+    show_result(ui, &st.ctl);
     ui.set_white_to_move(to_move == Some(Color::White));
     ui.set_white_at_bottom(white_at_bottom);
     ui.set_vs_ai(st.ctl.computer_side().is_some());
@@ -103,6 +104,38 @@ pub(super) fn refresh(ui: &MainWindow, st: &State) {
     bots.set_name(bot(st.ctl.depth()).name.into());
     bots.set_about(bot(st.ctl.depth()).about.into());
     ui.set_depth(i32::from(st.ctl.depth()));
+}
+
+/// The result of a finished game, from the player's point of view.
+fn show_result(ui: &MainWindow, ctl: &Controller) {
+    let result = ctl.game().and_then(AnyGame::result);
+    let (title, reason) = result.map_or_else(Default::default, |r| {
+        result_words(r, ctl.computer_side(), bot(ctl.depth()).name)
+    });
+    let winner = result.and_then(GameResult::winner);
+    // With two players at the board, every win is a win.
+    ui.set_result_won(winner.is_some() && winner != ctl.computer_side());
+    ui.set_result_reason(reason.into());
+    ui.set_result(title.into());
+}
+
+/// `("You won!", "by checkmate")`; `bot` is the name of the computer's character.
+pub(super) fn result_words(
+    result: GameResult,
+    computer: Option<Color>,
+    bot: &str,
+) -> (String, String) {
+    let title = match (result.winner(), computer) {
+        (None, _) => "Draw".into(),
+        (Some(winner), None) => format!("{winner} won!"),
+        (Some(winner), Some(computer)) if winner == computer => format!("{bot} won"),
+        (Some(_), Some(_)) => "You won!".into(),
+    };
+    let reason = match result {
+        GameResult::WhiteWins(why) | GameResult::BlackWins(why) => format!("by {why}"),
+        GameResult::Draw(why) => format!("by {why}"),
+    };
+    (title, reason)
 }
 
 /// Where the piece that just moved slides in from: its square now, and how many
@@ -182,4 +215,22 @@ pub(super) fn describe_search(what: &str, info: &SearchInfo) -> String {
         "{what}: {best} ({score}), depth {}, {} nodes",
         info.depth, info.nodes
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chess_core::{DrawReason, WinReason};
+
+    #[test]
+    fn the_result_is_told_from_the_players_side() {
+        let white = GameResult::WhiteWins(WinReason::Checkmate);
+        let title = |computer| result_words(white, computer, "Pip").0;
+        assert_eq!(title(Some(Color::Black)), "You won!");
+        assert_eq!(title(Some(Color::White)), "Pip won");
+        assert_eq!(title(None), "White won!");
+        let draw = GameResult::Draw(DrawReason::FiftyMoveRule);
+        let words = ("Draw".to_string(), "by the 50-move rule".to_string());
+        assert_eq!(result_words(draw, None, "Pip"), words);
+    }
 }

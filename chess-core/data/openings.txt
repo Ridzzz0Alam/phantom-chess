@@ -13,6 +13,9 @@
 # both players were under 1000 (first games of the 2026-10 file from
 # database.lichess.org, CC0). Where a position had fewer than 15 games, N is an
 # estimate. The moves and comments are hand-written.
+#
+# Vienna, Four Knights, Scotch, 1.e3 and 1.Nf3 were counted later in the same way, in
+# 14,476 such games from the start of the same file.
 
 [Italian Game]
 seen = 4.4%
@@ -47,6 +50,143 @@ Nxd4 {Do not grab e5: after Nxe5 Qg5 Black gets a dangerous attack. Simply trade
 O-O {King safe. Black has moved the same knight twice and has nothing developed.} Nf6
 Re1 {Protects e4 and lines the rook up with Black's king.} d6
 c3 {Attacks Black's advanced pawn and opens the centre.}
+
+[Vienna Game]
+seen = 2.4%
+side = white
+idea = Develop the knight first and keep the f-pawn free: f4 comes next, a King's Gambit with better timing.
+line 100 = 2...Nf6 and 3...exf4, the natural mistake
+e4 {Takes the centre.} e5
+Nc3 {Protects e4 and keeps the f-pawn free.} Nf6
+f4 {Attacks e5. If Black takes, your e-pawn chases the knight.} exf4
+e5 {The point: the knight has no good square and must go home.} Ng8
+Nf3 {Develops and stops the check on h4.} d6
+d4 {A big centre, and Black has nothing developed.}
+line 40 = 2...Nf6 and 3...Nc6
+e4 e5 Nc3 Nf6 f4 Nc6
+fxe5 {Take the pawn.} Nxe5
+d4 {Gains the centre and time on the knight.} Ng6
+e5 {Chases the other knight as well.} Ng8
+Nf3 {Develops. Two pawns in the centre against no pieces in play.}
+line 25 = 2...Nf6 and 3...d5, the best answer
+e4 e5 Nc3 Nf6 f4 d5
+fxe5 {Take towards the centre.} Nxe4
+Nf3 {Develops, and stops the check on h4.} Be7
+d4 {Protects e5.} O-O
+Bd3 {Challenges the strong knight and prepares to castle.}
+line 85 = 2...Nc6
+e4 e5 Nc3 Nc6
+Bc4 {Points at f7, the weakest square.} Nf6
+d3 {Protects e4 and the bishop.} Bc5
+f4 {The Vienna plan: attack the centre and open the f-file.} d6
+Nf3 {Develops. Your rook will stand well on f1.}
+line 30 = 2...Nc6 and 3...Bc5
+e4 e5 Nc3 Nc6 Bc4 Bc5
+Qg4 {Here the early queen is good: g7 has no defender.} g6
+Qf3 {Now it threatens mate on f7.} Nf6
+Nge2 {Develops and keeps the queen's path open.} d6
+d3 {Protects e4 and lets out the last bishop, which wants to go to g5.}
+line 34 = 2...Bc5
+e4 e5 Nc3 Bc5
+Nf3 {Develops and attacks e5.} d6
+d4 {Gains the centre and time on the bishop.} exd4
+Nxd4 {A strong knight in the centre.} Nf6
+Be2 {Solid. You can castle next move.} O-O
+O-O {King safe, with more space for you.}
+line 21 = 2...d6
+e4 e5 Nc3 d6
+Bc4 {Points at f7.} Nf6
+d3 {Protects e4.} Be7
+f4 {The Vienna plan again.} exf4
+Bxf4 {Recaptures and develops.} O-O
+Nf3 {Develops and prepares to castle.}
+
+[Four Knights Game]
+seen = 2.4%
+side = white
+idea = Bring out both knights, then open the centre with d4 while your pieces are ready for it.
+line 100 = 4...exd4 and 5...Nxd4
+e4 {Takes the centre.} e5
+Nf3 {Develops and attacks e5.} Nc6
+Nc3 {Develops and protects e4.} Nf6
+d4 {Opens the centre: your knights are ready.} exd4
+Nxd4 {A strong knight in the centre.} Nxd4
+Qxd4 {The queen stands well here: no black knight can chase it now.} d6
+Bg5 {Pins the knight on f6.} Be7
+O-O-O {King safe, and the rook joins on the d-file.}
+line 55 = 4...exd4 and 5...Bb4
+e4 e5 Nf3 Nc6 Nc3 Nf6 d4 exd4 Nxd4 Bb4
+Nxc6 {Trade first: the pin was attacking e4.} bxc6
+Bd3 {Protects e4 and prepares to castle.} d5
+exd5 {Trades Black's centre pawn.} cxd5
+O-O {King safe, with free development.} O-O
+line 22 = 4...exd4 and 5...Bc5
+e4 e5 Nf3 Nc6 Nc3 Nf6 d4 exd4 Nxd4 Bc5
+Nxc6 {Trade: the knight was attacked, and Black's pawns get weaker.} bxc6
+Bd3 {Protects e4 and prepares to castle.} d6
+O-O {King safe.} O-O
+line 20 = 4...d6, a passive answer
+e4 e5 Nf3 Nc6 Nc3 Nf6 d4 d6
+dxe5 {Opens the d-file.} dxe5
+Qxd8+ {After the trade Black cannot castle any more.} Kxd8
+Bg5 {Pins the knight and prepares to castle with check.} Be7
+O-O-O+ {King safe, and the rook gives check.} Bd7
+line 45 = 3...Bc5, the fork trick for you
+e4 e5 Nf3 Nc6 Nc3 Bc5
+Nxe5 {A short sacrifice.} Nxe5
+d4 {The fork: this pawn attacks bishop and knight.} Bd6
+dxe5 {You have the piece back.} Bxe5
+Bd3 {Develops and protects e4. You have more of the centre.}
+line 20 = 3...d6
+e4 e5 Nf3 Nc6 Nc3 d6
+d4 {Opens the centre.} exd4
+Nxd4 {A strong knight in the centre.} Nf6
+Be2 {Solid. You can castle next move.} Be7
+O-O {King safe, with more space for you.} O-O
+
+[Scotch Game]
+seen = 1.5%
+side = white
+idea = Open the centre on move three. You get free pieces and simple play, without much theory.
+line 100 = 4...Nxd4, the trade
+e4 {Takes the centre.} e5
+Nf3 {Develops and attacks e5.} Nc6
+d4 {Opens the centre at once.} exd4
+Nxd4 {A strong knight in the centre.} Nxd4
+Qxd4 {The queen stands well here: Black has no knight left to chase it.} d6
+Nc3 {Develops and protects e4.} Nf6
+Bg5 {Pins the knight.} Be7
+O-O-O {King safe, and the rook joins on the d-file.}
+line 20 = 4...Bc5
+e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Bc5
+Be3 {Protects the knight. Moving it away would lose time.} Qf6
+c3 {Protects d4 once more.} Nge7
+Bc4 {Develops and points at f7.} O-O
+O-O {King safe.}
+line 20 = 4...Nf6
+e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6
+Nxc6 {Trade first: e4 was attacked, and now Black's pawns get weaker.} bxc6
+Bd3 {Protects e4 and prepares to castle.} d5
+exd5 {Trades Black's centre pawn.} cxd5
+O-O {King safe, with free development.}
+line 60 = 3...d6
+e4 e5 Nf3 Nc6 d4 d6
+dxe5 {Opens the d-file.} dxe5
+Qxd8+ {After the trade Black cannot castle any more.} Kxd8
+Bc4 {Attacks f7, which lost its defender.} f6
+Be3 {Develops. Next, castle queenside with check.}
+line 28 = 3...Nf6
+e4 e5 Nf3 Nc6 d4 Nf6
+dxe5 {Take and attack the knight.} Nxe4
+Qd5 {Attacks the knight and eyes f7.} Nc5
+Nc3 {Develops. You have more space and safer pieces.}
+line 25 = 3...f6, a mistake
+e4 e5 Nf3 Nc6 d4 f6
+dxe5 {Opens the way for your queen.} Nxe5
+Nxe5 {Trade the piece that guards the king.} fxe5
+Qh5+ {Check, and there is no good answer.} g6
+Qxe5+ {A fork: king and rook.} Qe7
+Qxh8 {Wins a whole rook.}
 
 [Philidor Defense]
 seen = 2.5%
@@ -394,3 +534,77 @@ Nc3 Nf6 {Stops e4 and develops.}
 Bf4 a6 {Stops Nb5, which would attack c7.}
 e3 e6 {Supports d5 and opens the bishop.}
 Nf3 c5 {Strikes at d4.}
+
+[Black: against 1.e3]
+seen = 3.1%
+side = black
+idea = White plays quietly, so take the centre: ...e5 and ...d5, then develop and castle.
+line 100 = 2.d4
+e3 e5 {Takes the centre that White left free.}
+d4 exd4 {Trade, so that your pieces come out easily.}
+exd4 d5 {An equal share of the centre.}
+Nf3 Nf6 {Develops towards castling.}
+Bd3 Bd6 {Develops and prepares to castle.}
+O-O O-O {King safe, with an equal game.}
+line 80 = 2.Qh5, the early queen
+e3 e5
+Qh5 Nc6 {Protects e5 and develops.}
+Bc4 g6 {Stops Qxf7 mate and attacks the queen.}
+Qf3 Nf6 {Blocks the f-file and develops.}
+Ne2 e4 {Hits the queen: White left this square free. It has hardly a safe place to go.}
+line 72 = 2.Nf3
+e3 e5
+Nf3 Nc6 {Protects e5 and develops.}
+d4 exd4 {Trade, so that your pieces come out easily.}
+exd4 d5 {An equal share of the centre.}
+Be2 Nf6 {Develops towards castling.}
+O-O Bd6 {Develops. Next, castle.}
+line 64 = 2.d3
+e3 e5
+d3 d5 {Take the whole centre.}
+Nf3 Nc6 {Protects e5 and develops.}
+Be2 Nf6 {Develops towards castling.}
+O-O Bd6 {Protects e5 again. You have more space.}
+line 61 = 2.Qf3
+e3 e5
+Qf3 Nc6 {Develops and protects e5.}
+Bc4 Nf6 {Blocks the queen's path to f7.}
+Ne2 d5 {Takes the centre and attacks the bishop.}
+Bb3 e4 {Gains space and chases the queen.}
+
+[Black: against 1.Nf3]
+seen = 2.6%
+side = black
+idea = White waits. Put a pawn on d5, develop as against 1.d4, and castle.
+line 100 = 2.d4 and 3.Bf4
+Nf3 d5 {Takes the centre and stops e4.}
+d4 Nf6 {Develops and controls e4.}
+Bf4 c5 {Strikes at d4.}
+e3 Nc6 {Develops and adds pressure on d4.}
+c3 e6 {Supports d5 and opens the bishop.}
+Nbd2 Bd6 {Challenges White's best piece.}
+line 71 = 2.Nc3
+Nf3 d5
+Nc3 Nf6 {Stops e4 and develops.}
+d4 Bf5 {Bring this bishop out before ...e6 shuts it in.}
+Bf4 e6 {Supports d5 and opens the other bishop.}
+e3 Bd6 {Challenges White's bishop. Next, castle.}
+line 36 = 2.g3
+Nf3 d5
+g3 Nf6 {Develops and controls e4.}
+Bg2 e6 {A solid wall against the bishop on g2.}
+O-O Be7 {Prepares to castle.}
+d3 O-O {King safe. Next, take space with ...c5.}
+line 24 = 2.e4, a gambit
+Nf3 d5
+e4 dxe4 {Take the pawn.}
+Ng5 Nf6 {Protects the pawn and develops.}
+Bc4 e6 {Closes the bishop's path to f7.}
+Nc3 Be7 {Develops. White gets the pawn back, but you are fine.}
+Ngxe4 O-O {King safe, with an equal game.}
+line 24 = 2.e3
+Nf3 d5
+e3 Nf6 {Develops and controls e4.}
+d4 e6 {Supports d5 and opens the bishop.}
+Bd3 c5 {Strikes at the centre.}
+c3 Nc6 {Develops with pressure on d4.}

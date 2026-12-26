@@ -1,8 +1,8 @@
-//! Board colours, 3D board and sound: applied at the start, saved when changed.
+//! Board colours, piece set, 3D board and sound: applied at the start, saved when changed.
 
 use super::{Look, MainWindow, Shared, State, since_1970};
 use crate::save::SAVE_DIR;
-use crate::settings::{BOARDS, SettingsFile};
+use crate::settings::{BOARDS, PIECES, SettingsFile};
 use slint::ComponentHandle;
 use std::path::Path;
 use std::rc::Rc;
@@ -18,6 +18,7 @@ pub(super) fn load(ui: &MainWindow) -> SettingsFile {
 fn show(ui: &MainWindow, file: &SettingsFile) {
     let look = ui.global::<Look>();
     look.set_board(i32::try_from(file.log.board).unwrap_or(0));
+    look.set_pieces(i32::try_from(file.log.pieces).unwrap_or(0));
     look.set_sound(file.log.sound);
     ui.set_board_3d(file.log.board_3d);
 }
@@ -29,6 +30,9 @@ pub(super) fn connect(ui: &MainWindow, state: &Shared) {
         let settings = &mut st.settings.log;
         settings.board = (settings.board + 1) % BOARDS;
         settings.board_3d = false; // the colours are for the flat board
+    }));
+    look.on_next_pieces(switch(ui, state, |st| {
+        st.settings.log.pieces = (st.settings.log.pieces + 1) % PIECES;
     }));
     look.on_toggle_3d(switch(ui, state, |st| {
         st.settings.log.board_3d = !st.settings.log.board_3d;

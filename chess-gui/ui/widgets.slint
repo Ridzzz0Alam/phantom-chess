@@ -20,7 +20,12 @@ export global Look {
     out property <color> dark: [#739552, #b08a62, #6f93b8, #8f9399][self.board];
     out property <string> board-name: ["Green", "Wood", "Blue", "Grey"][self.board];
 
+    in property <int> pieces;          // the piece set (pieces.slint)
+    out property <string> pieces-name: ["Classic", "Ink", "Simple"][self.pieces];
+    out property <string> pieces-3d-name: ["Wood", "Plain", "Jade"][self.pieces];
+
     callback next-board();
+    callback next-pieces();
     callback toggle-3d();
     callback toggle-sound();
 }
@@ -219,7 +224,7 @@ export struct MoveRow {
     number: string,
     white: string,
     black: string,
-    // 0 = fine, 1 = mistake, 2 = blunder, 3 = inaccuracy
+    // 0 = fine, 1 = mistake, 2 = blunder, 3 = inaccuracy, 4 = brilliant
     white-mistake: int,
     black-mistake: int,
 }
@@ -238,8 +243,8 @@ component MoveCell inherits Rectangle {
     Text {
         x: 6px;
         text: root.text;
-        // Mistakes stand out: "?!" yellow, "?" orange, "??" red.
-        color: root.mistake == 2 ? #fa6a5b : root.mistake == 1 ? #ffa459 : root.mistake == 3 ? #f2cf6b : #dedddc;
+        // Mistakes stand out: "?!" yellow, "?" orange, "??" red; "!!" blue-green.
+        color: root.mistake == 2 ? #fa6a5b : root.mistake == 1 ? #ffa459 : root.mistake == 3 ? #f2cf6b : root.mistake == 4 ? #4fd1c5 : #dedddc;
         font-size: 14px;
         font-weight: 700;
     }

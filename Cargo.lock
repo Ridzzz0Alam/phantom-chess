@@ -778,6 +778,7 @@ name = "chess-gui"
 version = "0.1.0"
 dependencies = [
  "chess-core",
+ "chess-trainer",
  "rfd",
  "rodio",
  "slint",
@@ -785,10 +786,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "chess-trainer"
+version = "0.1.0"
+dependencies = [
+ "chess-core",
+]
+
+[[package]]
 name = "chess-tui"
 version = "0.1.0"
 dependencies = [
  "chess-core",
+ "chess-trainer",
  "ratatui",
 ]
 

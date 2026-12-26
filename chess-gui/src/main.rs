@@ -7,23 +7,22 @@ mod ai_worker;
 mod bots;
 mod bridge;
 mod coach;
-mod controller;
 mod drill_log;
 mod drills;
 mod game_log;
 mod games;
-mod line_log;
 mod overview;
 mod own_puzzles;
-mod progress_file;
 mod puzzle_log;
 mod puzzles;
 mod rush;
 mod rush_log;
-mod save;
 mod settings;
 mod sounds;
-mod trainer;
+mod uci;
+
+// Shared with the terminal version; the modules here use them as `crate::controller` etc.
+use chess_trainer::{controller, line_log, progress_file, save, trainer};
 
 fn main() -> Result<(), slint::PlatformError> {
     bridge::run()

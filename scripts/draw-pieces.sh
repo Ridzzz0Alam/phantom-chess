@@ -1,5 +1,6 @@
 #!/usr/bin/env sh
-# Draws the flat 2D pieces (original artwork) as SVG files.
+# Draws the flat 2D pieces (original artwork) as SVG files: the classic set in the
+# folder itself, the others in ink/ and simple/.
 # Usage: sh scripts/draw-pieces.sh chess-gui/ui/images/flat
 out="$1"
 BASE='<path d="M23 91h54q4 0 4-4c0-8-6-11-11-13H30c-5 2-11 5-11 13q0 4 4 4z"/>'
@@ -19,17 +20,39 @@ rookline='<path d="M36 38h28" fill="none"/>'
 PAWNBASE='<path d="M28 91h44q4 0 4-4c0-7-5-10-9-12H33c-4 2-9 5-9 12q0 4 4 4z"/>'
 
 draw() { # colour name body details
-  case $1 in
-    white) light='#ffffff' dark='#d9d6d2' line='#474441' shade='#e4e1dd' ;;
-    black) light='#63605d' dark='#474442' line='#2a2826' shade='#777471' ;;
+  width=3
+  case $set-$1 in
+    classic-white) light='#ffffff' dark='#d9d6d2' line='#474441' inner='#474441' shade='#e4e1dd' ;;
+    classic-black) light='#63605d' dark='#474442' line='#2a2826' inner='#2a2826' shade='#777471' ;;
+    ink-white) light='#ffffff' dark='#ffffff' line='#000000' inner='#000000' shade='none' width=4 ;;
+    ink-black) light='#000000' dark='#000000' line='#000000' inner='#ffffff' shade='none' width=4 ;;
+    simple-white) light='#fbf6ea' dark='#fbf6ea' line='#5b4a3a' inner='#5b4a3a' shade='none' ;;
+    simple-black) light='#3b4a63' dark='#3b4a63' line='#1b2433' inner='#8fa3c4' shade='none' ;;
   esac
   base="$BASE"; [ "$2" = pawn ] && base="$PAWNBASE"
-  details=$(printf %s "$4" | sed "s/LINE/$line/g; s/SHADE/$shade/g")
+  [ "$set" = simple ] && base='<path d="M22 78h56v12H22z"/>'
+  details=$(printf %s "$4" | sed "s/LINE/$inner/g; s/stroke=\"SHADE\"/stroke=\"$shade\"/g")
   cat > "$out/$1-$2.svg" <<SVG
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="20" y1="0" x2="82" y2="0"><stop offset="0.55" stop-color="$light"/><stop offset="1" stop-color="$dark"/></linearGradient></defs><g fill="url(#g)" stroke="$line" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">$3$base$details</g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="20" y1="0" x2="82" y2="0"><stop offset="0.55" stop-color="$light"/><stop offset="1" stop-color="$dark"/></linearGradient></defs><g fill="url(#g)" stroke="$line" stroke-width="$width" stroke-linejoin="round" stroke-linecap="round">$3$base<g stroke="$inner">$details</g></g></svg>
 SVG
 }
+for set in classic ink; do
+  out="$1"; [ $set = ink ] && out="$1/ink"
+  mkdir -p "$out"
+  for c in white black; do
+    draw $c pawn "$pawn" ''; draw $c rook "$rook" "$rookline"; draw $c bishop "$bishop" ''
+    draw $c knight "$knight" "$eye"; draw $c queen "$queen" ''; draw $c king "$king" "$kingline"
+  done
+done
+
+# The simple set: straight lines and plain shapes.
+set=simple out="$1/simple"
+mkdir -p "$out"
 for c in white black; do
-  draw $c pawn "$pawn" ''; draw $c rook "$rook" "$rookline"; draw $c bishop "$bishop" ''
-  draw $c knight "$knight" "$eye"; draw $c queen "$queen" ''; draw $c king "$king" "$kingline"
+  draw $c pawn '<path d="M42 52h16l10 26H32z"/><circle cx="50" cy="40" r="15"/>' ''
+  draw $c rook '<path d="M33 40h34v38H33z"/><path d="M25 18h12v9h7v-9h12v9h7v-9h12v24H25z"/>' ''
+  draw $c bishop '<path d="M40 60h20l8 18H32z"/><path d="M50 14l20 30-10 18H40L30 44z"/>' '<path d="M50 30v20M42 40h16" fill="none"/>'
+  draw $c knight '<path d="M34 78l12-28-16 8-10-12 20-22 4-12 10 8 22 16 4 42z"/>' '<circle cx="44" cy="34" r="3" fill="LINE" stroke="none"/>'
+  draw $c queen '<path d="M30 78L16 28l19 20 15-32 15 32 19-20-14 50z"/>' '<path d="M31 66h38" fill="none"/>'
+  draw $c king '<path d="M45 8h10v9h9v10h-9v11H45V27h-9V17h9z"/><path d="M22 40h56l-10 38H32z"/>' '<path d="M31 66h38" fill="none"/>'
 done

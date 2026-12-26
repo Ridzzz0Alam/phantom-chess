@@ -7,10 +7,11 @@ import { DrillPanel, Drills } from "drills.slint";
 import { Games, GamesPanel } from "games.slint";
 import { Learn, LearnPanel } from "learn.slint";
 import { Bots, Coaching, PlayPanel } from "play.slint";
+import { Pieces } from "pieces.slint";
 import { Puzzles, PuzzlePanel } from "puzzles.slint";
 import { RushPanel, RushPlay } from "rush.slint";
 import { ChartData, ChartPoint, Goal, Stats, StatsPage, StatTile } from "stats.slint";
-import { Look, MenuItem, MoveRow, PlayerRow, PlainButton, Theme } from "widgets.slint";
+import { Look, MainButton, MenuItem, MoveRow, PlayerRow, PlainButton, Theme } from "widgets.slint";
 export { Bots, Coaching, Drills, Games, Learn, Look, Puzzles, RushPlay, Stats }
 
 component PromotionPiece inherits Rectangle {
@@ -40,6 +41,9 @@ export component MainWindow inherits Window {
     in property <string> ai-info;
     in property <string> opening;          // its name, if known
     in property <bool> promoting;
+    in property <string> result;           // "You won!"; empty while the game goes on
+    in property <string> result-reason;    // "by checkmate"
+    in property <bool> result-won;
     in property <bool> white-to-move;      // on the board shown
     in property <bool> white-at-bottom: true;
     in property <bool> vs-ai;
@@ -68,6 +72,8 @@ export component MainWindow inherits Window {
     callback review-finished();    // the same for the engine of the Games screen
 
     property <bool> playing: !root.learning && !root.puzzling && !root.drilling && !root.rushing && !root.progress && !root.reviewing;
+    property <bool> result-seen;           // the player closed the result
+    changed result => { root.result-seen = false; }
     property <bool> show-players: root.playing || (root.reviewing && Games.loaded);
 
     pure function player(white: bool) -> string {
@@ -144,6 +150,10 @@ export component MainWindow inherits Window {
                 if !root.progress && !root.board-3d: MenuItem {
                     text: "Colour: " + Look.board-name;
                     clicked => { Look.next-board(); }
+                }
+                if !root.progress: MenuItem {
+                    text: "Pieces: " + (root.board-3d ? Look.pieces-3d-name : Look.pieces-name);
+                    clicked => { Look.next-pieces(); }
                 }
                 MenuItem {
                     text: Look.sound ? "Sound: on" : "Sound: off";
@@ -224,6 +234,38 @@ export component MainWindow inherits Window {
         }
     }
 
+    // The result, over the board when a game ends.
+    if root.playing && root.result != "" && !root.result-seen: Rectangle {
+        x: area.x + (area.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        width: 300px;
+        height: 214px;
+        background: Theme.card;
+        border-radius: 10px;
+        drop-shadow-blur: 28px;
+        drop-shadow-color: #000000c0;
+        clip: true;
+        TouchArea { }  // clicks must not reach the board behind
+        VerticalLayout {
+            Rectangle {
+                height: 86px;
+                background: root.result-won ? #5d9948 : Theme.raised;
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 2px;
+                    Text { text: root.result; color: Theme.text; font-size: 24px; font-weight: 800; horizontal-alignment: center; }
+                    Text { text: root.result-reason; color: #ffffffc8; font-size: 14px; font-weight: 600; horizontal-alignment: center; }
+                }
+            }
+            VerticalLayout {
+                padding: 14px;
+                spacing: 8px;
+                MainButton { text: "New game"; clicked => { root.new-game(); } }
+                PlainButton { text: "Look at the board"; clicked => { root.result-seen = true; } }
+            }
+        }
+    }
+
     // Promotion chooser, drawn over everything while a pawn waits.
     if root.promoting: Rectangle {
         background: #00000080;
@@ -242,19 +284,19 @@ export component MainWindow inherits Window {
                 HorizontalLayout {
                     spacing: 4px;
                     PromotionPiece {
-                        piece: root.white-to-move ? @image-url("images/flat/white-queen.svg") : @image-url("images/flat/black-queen.svg");
+                        piece: Pieces.flat("q", root.white-to-move);
                         clicked => { root.promote("q"); }
                     }
                     PromotionPiece {
-                        piece: root.white-to-move ? @image-url("images/flat/white-rook.svg") : @image-url("images/flat/black-rook.svg");
+                        piece: Pieces.flat("r", root.white-to-move);
                         clicked => { root.promote("r"); }
                     }
                     PromotionPiece {
-                        piece: root.white-to-move ? @image-url("images/flat/white-bishop.svg") : @image-url("images/flat/black-bishop.svg");
+                        piece: Pieces.flat("b", root.white-to-move);
                         clicked => { root.promote("b"); }
                     }
                     PromotionPiece {
-                        piece: root.white-to-move ? @image-url("images/flat/white-knight.svg") : @image-url("images/flat/black-knight.svg");
+                        piece: Pieces.flat("n", root.white-to-move);
                         clicked => { root.promote("n"); }
                     }
                 }

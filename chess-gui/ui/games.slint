@@ -25,6 +25,7 @@ export global Games {
     in property <string> opponent-accuracy;
     in property <bool> analysing;
     in property <string> analysis-progress;
+    in property <bool> outside-engine; // Stockfish instead of the built-in engine
 
     callback open();
     callback open-file();
@@ -36,6 +37,7 @@ export global Games {
     callback next-mistake();
     callback cell-chosen(int);
     callback practise();
+    callback change-engine();
 }
 
 export component GamesPanel inherits Card {
@@ -59,7 +61,7 @@ export component GamesPanel inherits Card {
         Coach {
             picture: @image-url("images/flat/white-knight.svg");
             message: Games.message;
-            min-bubble-height: 124px;
+            min-bubble-height: Games.warning != "" ? 80px : 124px;
         }
         if Games.side-known && Games.at-start: HorizontalLayout {
             spacing: 8px;
@@ -102,7 +104,11 @@ export component GamesPanel inherits Card {
                 clicked => { Games.practise(); }
             }
         }
-        if !Games.famous: PlainButton { text: "Famous games"; clicked => { Games.open-famous(); } }
+        if !Games.famous: HorizontalLayout {
+            spacing: 8px;
+            PlainButton { text: "Famous games"; clicked => { Games.open-famous(); } }
+            PlainButton { text: Games.outside-engine ? "Engine: Stockfish" : "Engine: built-in"; clicked => { Games.change-engine(); } }
+        }
         if !Games.loaded: MainButton { text: "Open PGN file"; clicked => { Games.open-file(); } }
     }
 }

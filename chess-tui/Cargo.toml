@@ -7,4 +7,5 @@ license.workspace = true
 
 [dependencies]
 chess-core = { path = "../chess-core" }
+chess-trainer = { version = "0.1.0", path = "../chess-trainer" }
 ratatui = "0.30.2"

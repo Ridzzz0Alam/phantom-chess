@@ -30,7 +30,7 @@ use crate::settings::SettingsFile;
 use crate::sounds::{Sound, Sounds};
 use crate::trainer::Trainer;
 use chess_core::ai::{MATE, SearchInfo};
-use chess_core::{AnyGame, Color, Move, PieceKind, Square};
+use chess_core::{AnyGame, Color, GameResult, Move, PieceKind, Square};
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 use std::cell::{Cell, RefCell};
 use std::path::Path;

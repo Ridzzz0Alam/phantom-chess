@@ -1,5 +1,7 @@
 //! Drawing: board, side panel (status + move list), status bar, input line, popups.
 
+mod lesson;
+
 use crate::app::{App, MessageKind, Mode};
 use crate::input::Keymap;
 use chess_core::{AnyGame, Color, Piece, PieceKind, Square};
@@ -38,13 +40,21 @@ pub fn draw(frame: &mut Frame, app: &App, keymap: &Keymap) {
     let [board_area, side_area] =
         Layout::horizontal([Constraint::Length(board_w), Constraint::Min(SIDE_WIDTH)]).areas(main);
 
-    draw_board(frame, board_area, app, cw, ch);
-    draw_side(frame, side_area, app);
+    match app.lesson() {
+        Some(lesson) => {
+            lesson::draw_board(frame, board_area, app, lesson, (cw, ch));
+            lesson::draw_side(frame, side_area, lesson);
+        }
+        None => {
+            draw_board(frame, board_area, app, (cw, ch));
+            draw_side(frame, side_area, app);
+        }
+    }
     draw_status(frame, status, app);
     draw_input(frame, input, app);
 
     match app.mode {
-        Mode::Help => draw_help(frame, keymap),
+        Mode::Help => draw_help(frame, app, keymap),
         Mode::Promotion { .. } => draw_promotion(frame),
         _ => {}
     }
@@ -68,10 +78,20 @@ fn glyph(piece: Piece, ascii: bool) -> char {
     }
 }
 
-fn draw_board(frame: &mut Frame, area: Rect, app: &App, cw: u16, ch: u16) {
-    let block = Block::bordered().title(" phantom-chess ");
+/// What there is to see on one square.
+#[derive(Clone, Copy, Debug, Default)]
+struct SquareLook {
+    piece: Option<Piece>,
+    selected: bool,
+    check: bool,
+    target: bool,
+    last_move: bool,
+}
+
+fn draw_board(frame: &mut Frame, area: Rect, app: &App, size: (u16, u16)) {
+    let title = " phantom-chess ";
     let Some(game) = app.game() else {
-        frame.render_widget(block, area);
+        frame.render_widget(Block::bordered().title(title), area);
         return;
     };
     let pos = game.position();
@@ -80,13 +100,31 @@ fn draw_board(frame: &mut Frame, area: Rect, app: &App, cw: u16, ch: u16) {
     let check_sq = (!game.is_over() && pos.in_check())
         .then(|| pos.board().find_king(pos.side_to_move()))
         .flatten();
+    draw_squares(frame, area, title, app, size, |sq| SquareLook {
+        piece: pos.piece_at(sq),
+        selected: Some(sq) == app.selected,
+        check: Some(sq) == check_sq,
+        target: targets.contains(&sq),
+        last_move: last.is_some_and(|m| m.from == sq || m.to == sq),
+    });
+}
 
-    let ranks: Vec<u8> = if app.flipped {
+/// Draws any board; `look` tells what is on a square.
+fn draw_squares(
+    frame: &mut Frame,
+    area: Rect,
+    title: &str,
+    app: &App,
+    (cw, ch): (u16, u16),
+    look: impl Fn(Square) -> SquareLook,
+) {
+    let flipped = app.black_at_bottom();
+    let ranks: Vec<u8> = if flipped {
         (0..8).collect()
     } else {
         (0..8).rev().collect()
     };
-    let files: Vec<u8> = if app.flipped {
+    let files: Vec<u8> = if flipped {
         (0..8).rev().collect()
     } else {
         (0..8).collect()
@@ -108,16 +146,22 @@ fn draw_board(frame: &mut Frame, area: Rect, app: &App, cw: u16, ch: u16) {
                     continue;
                 };
                 let light = (file + rank) % 2 == 1;
-                let piece = pos.piece_at(sq);
+                let SquareLook {
+                    piece,
+                    selected,
+                    check,
+                    target,
+                    last_move,
+                } = look(sq);
                 let bg = if sq == app.cursor {
                     CURSOR
-                } else if Some(sq) == app.selected {
+                } else if selected {
                     SELECTED
-                } else if Some(sq) == check_sq {
+                } else if check {
                     CHECK
-                } else if targets.contains(&sq) {
+                } else if target {
                     if light { TARGET_LIGHT } else { TARGET_DARK }
-                } else if last.is_some_and(|m| m.from == sq || m.to == sq) {
+                } else if last_move {
                     if light { LAST_LIGHT } else { LAST_DARK }
                 } else if light {
                     LIGHT
@@ -133,7 +177,7 @@ fn draw_board(frame: &mut Frame, area: Rect, app: &App, cw: u16, ch: u16) {
                             BLACK_PIECE
                         },
                     ),
-                    (true, None) if targets.contains(&sq) => ("·".into(), BLACK_PIECE),
+                    (true, None) if target => ("·".into(), BLACK_PIECE),
                     _ => (String::new(), BLACK_PIECE),
                 };
                 spans.push(Span::styled(
@@ -154,6 +198,7 @@ fn draw_board(frame: &mut Frame, area: Rect, app: &App, cw: u16, ch: u16) {
     }
     lines.push(Line::from(footer));
 
+    let block = Block::bordered().title(title);
     frame.render_widget(Paragraph::new(lines).block(block), area);
 }
 
@@ -260,8 +305,12 @@ fn draw_input(frame: &mut Frame, area: Rect, app: &App) {
             Span::raw(app.input.clone()),
             Span::styled("█", Style::new().fg(Tui::Gray)),
         ]),
+        None if app.learning => Line::styled(
+            "n next · p practise · h hint · Tab line · PgDn opening · ? help · q back to the game",
+            Style::new().fg(Tui::DarkGray),
+        ),
         None => Line::styled(
-            "arrows/hjkl move · Enter select · : type move · u undo · ? help · q quit",
+            "arrows/hjkl move · Enter select · : type move · u undo · L learn · ? help · q quit",
             Style::new().fg(Tui::DarkGray),
         ),
     };
@@ -280,10 +329,11 @@ fn centered(area: Rect, w: u16, h: u16) -> Rect {
     }
 }
 
-fn draw_help(frame: &mut Frame, keymap: &Keymap) {
+fn draw_help(frame: &mut Frame, app: &App, keymap: &Keymap) {
     let mut lines: Vec<Line> = keymap
-        .bindings()
+        .bindings(app)
         .iter()
+        .filter(|b| !b.label.is_empty())
         .map(|b| {
             Line::from(vec![
                 Span::styled(
@@ -376,6 +426,22 @@ mod tests {
         let app = App::new();
         render(&app, 10, 5);
         render(&app, 1, 1);
+    }
+
+    #[test]
+    fn learn_mode_shows_the_lesson_at_any_size() {
+        let mut app = App::new();
+        app.save_dir = std::env::temp_dir().join("phantom-tui-no-such-folder");
+        app.open_learn();
+        app.teach(chess_trainer::trainer::Trainer::next);
+        for (w, h) in [(60, 24), (100, 30), (160, 50)] {
+            let screen = render(&app, w, h);
+            assert!(screen.contains("Italian Game"), "{w}x{h}");
+            assert!(screen.contains("You play e4"), "{w}x{h}");
+        }
+        render(&app, 10, 5);
+        app.show_help();
+        assert!(render(&app, 100, 30).contains("practise from memory"));
     }
 
     #[test]

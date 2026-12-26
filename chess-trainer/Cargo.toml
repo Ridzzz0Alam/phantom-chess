@@ -1,0 +1,9 @@
+[package]
+name = "chess-trainer"
+description = "Learn mode and board state shared by the graphical and the terminal front-end"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+chess-core = { path = "../chess-core" }

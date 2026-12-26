@@ -1,0 +1,39 @@
+// The piece sets. The menu's "Pieces" entry changes the set; each number is one flat
+// and one 3D set (names in widgets.slint, count in settings.rs).
+
+import { Look } from "widgets.slint";
+
+export global Pieces {
+    pure public function flat(kind: string, white: bool) -> image {
+        return white ? (
+            kind == "k" ? [@image-url("images/flat/white-king.svg"), @image-url("images/flat/ink/white-king.svg"), @image-url("images/flat/simple/white-king.svg")][Look.pieces] :
+            kind == "q" ? [@image-url("images/flat/white-queen.svg"), @image-url("images/flat/ink/white-queen.svg"), @image-url("images/flat/simple/white-queen.svg")][Look.pieces] :
+            kind == "r" ? [@image-url("images/flat/white-rook.svg"), @image-url("images/flat/ink/white-rook.svg"), @image-url("images/flat/simple/white-rook.svg")][Look.pieces] :
+            kind == "b" ? [@image-url("images/flat/white-bishop.svg"), @image-url("images/flat/ink/white-bishop.svg"), @image-url("images/flat/simple/white-bishop.svg")][Look.pieces] :
+            kind == "n" ? [@image-url("images/flat/white-knight.svg"), @image-url("images/flat/ink/white-knight.svg"), @image-url("images/flat/simple/white-knight.svg")][Look.pieces] :
+            [@image-url("images/flat/white-pawn.svg"), @image-url("images/flat/ink/white-pawn.svg"), @image-url("images/flat/simple/white-pawn.svg")][Look.pieces])
+            : (
+            kind == "k" ? [@image-url("images/flat/black-king.svg"), @image-url("images/flat/ink/black-king.svg"), @image-url("images/flat/simple/black-king.svg")][Look.pieces] :
+            kind == "q" ? [@image-url("images/flat/black-queen.svg"), @image-url("images/flat/ink/black-queen.svg"), @image-url("images/flat/simple/black-queen.svg")][Look.pieces] :
+            kind == "r" ? [@image-url("images/flat/black-rook.svg"), @image-url("images/flat/ink/black-rook.svg"), @image-url("images/flat/simple/black-rook.svg")][Look.pieces] :
+            kind == "b" ? [@image-url("images/flat/black-bishop.svg"), @image-url("images/flat/ink/black-bishop.svg"), @image-url("images/flat/simple/black-bishop.svg")][Look.pieces] :
+            kind == "n" ? [@image-url("images/flat/black-knight.svg"), @image-url("images/flat/ink/black-knight.svg"), @image-url("images/flat/simple/black-knight.svg")][Look.pieces] :
+            [@image-url("images/flat/black-pawn.svg"), @image-url("images/flat/ink/black-pawn.svg"), @image-url("images/flat/simple/black-pawn.svg")][Look.pieces]);
+    }
+    pure public function solid(kind: string, white: bool) -> image {
+        return white ? (
+            kind == "k" ? [@image-url("images/white-king.png"), @image-url("images/plain/white-king.png"), @image-url("images/jade/white-king.png")][Look.pieces] :
+            kind == "q" ? [@image-url("images/white-queen.png"), @image-url("images/plain/white-queen.png"), @image-url("images/jade/white-queen.png")][Look.pieces] :
+            kind == "r" ? [@image-url("images/white-rook.png"), @image-url("images/plain/white-rook.png"), @image-url("images/jade/white-rook.png")][Look.pieces] :
+            kind == "b" ? [@image-url("images/white-bishop.png"), @image-url("images/plain/white-bishop.png"), @image-url("images/jade/white-bishop.png")][Look.pieces] :
+            kind == "n" ? [@image-url("images/white-knight.png"), @image-url("images/plain/white-knight.png"), @image-url("images/jade/white-knight.png")][Look.pieces] :
+            [@image-url("images/white-pawn.png"), @image-url("images/plain/white-pawn.png"), @image-url("images/jade/white-pawn.png")][Look.pieces])
+            : (
+            kind == "k" ? [@image-url("images/black-king.png"), @image-url("images/plain/black-king.png"), @image-url("images/jade/black-king.png")][Look.pieces] :
+            kind == "q" ? [@image-url("images/black-queen.png"), @image-url("images/plain/black-queen.png"), @image-url("images/jade/black-queen.png")][Look.pieces] :
+            kind == "r" ? [@image-url("images/black-rook.png"), @image-url("images/plain/black-rook.png"), @image-url("images/jade/black-rook.png")][Look.pieces] :
+            kind == "b" ? [@image-url("images/black-bishop.png"), @image-url("images/plain/black-bishop.png"), @image-url("images/jade/black-bishop.png")][Look.pieces] :
+            kind == "n" ? [@image-url("images/black-knight.png"), @image-url("images/plain/black-knight.png"), @image-url("images/jade/black-knight.png")][Look.pieces] :
+            [@image-url("images/black-pawn.png"), @image-url("images/plain/black-pawn.png"), @image-url("images/jade/black-pawn.png")][Look.pieces]);
+    }
+}

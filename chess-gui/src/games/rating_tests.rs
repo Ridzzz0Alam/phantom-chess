@@ -67,3 +67,52 @@ fn the_opponents_blunder_is_shown_as_a_chance() {
     g.next();
     assert!(g.message().contains("Checkmate!"), "{}", g.message());
 }
+
+/// Légal's trap: 5. Nxe5 leaves the queen to the bishop and wins.
+const LEGAL: &str = "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5";
+
+#[test]
+fn only_a_real_sacrifice_in_an_open_game_is_brilliant() {
+    let position = Position::try_from(LEGAL).unwrap();
+    let brilliant = |mv: &str, before, after, played_best| {
+        let best = Move::try_from(mv).unwrap();
+        let check = Check {
+            best,
+            played_best,
+            before,
+            after,
+        };
+        is_brilliant(&position, &check)
+    };
+    assert!(brilliant("f3e5", 250, 250, true));
+    assert!(brilliant("f3e5", 31_990, 31_990, true)); // it leads to mate
+    assert!(!brilliant("f3e5", 250, 250, false));
+    assert!(!brilliant("f3e5", 900, 900, true)); // won anyway
+    assert!(!brilliant("f3e5", -300, -300, true)); // it does not work
+    assert!(!brilliant("e1g1", 100, 100, true)); // gives up nothing
+}
+
+/// Set `STOCKFISH` to the program's path if it is not on the PATH.
+#[test]
+#[ignore = "needs Stockfish, skipped without it"]
+fn stockfish_finds_the_brilliant_move() {
+    use crate::uci::{Uci, installed_stockfish};
+    let path = std::env::var_os("STOCKFISH").map(Into::into);
+    let Some(path) = path.or_else(installed_stockfish) else {
+        return println!("skipped: Stockfish is not installed");
+    };
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    let mut engine = Uci::start(&path, &stop).unwrap();
+    let mut g =
+        load("1. e4 e5 2. Nf3 d6 3. Bc4 Bg4 4. Nc3 g6 5. Nxe5 Bxd1 6. Bxf7+ Ke7 7. Nd5# 1-0");
+    g.change_engine(true);
+    g.choose_side(Color::White);
+    while let Some((position, _)) = g.job() {
+        g.answer(engine.search(&position, &stop).unwrap());
+    }
+    let cells = g.cells();
+    assert!(cells.contains(&"Nxe5!!".to_string()), "{cells:?}");
+    assert!(cells.contains(&"Bxd1??".to_string()), "{cells:?}");
+    g.go_to_cell(8);
+    assert!(g.message().contains("brilliant"), "{}", g.message());
+}

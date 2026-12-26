@@ -87,27 +87,27 @@ Not possible: chess.com's own videos, lessons, bots and artwork (copyright), and
 - [x] [Claude] Solve as many puzzles as possible in 3 or 5 minutes; they get harder; three misses end the run.
 - [x] [Light] Save the best score per mode; missed puzzles join the normal reviews.
 
-### Phase 8 — Full review and statistics ✅ (Stockfish open)
+### Phase 8 — Full review and statistics ✅
 - [x] [Claude] Comment on every move in Games, not only on mistakes, with labels (best, good, mistake, blunder…).
 - [x] [Claude] Accuracy score, with Lichess's published formula (section 4).
-- [ ] [Claude] Optional: use Stockfish as a separate program if the owner has installed it. "Brilliant" labels need it.
+- [x] [Claude] Optional: use Stockfish as a separate program if the owner has installed it. "Brilliant" labels need it.
 - [x] [Light] Progress page: openings learned, puzzle rating over time, accuracy per game.
 
-### Phase 9 — Fun ✅ (piece sets open)
+### Phase 9 — Fun ✅
 - [x] [Claude] Bots with their own character and strength (own names and pictures).
 - [x] [Light] Achievements, board colours, sounds.
-- [ ] [Light] Other piece sets.
+- [x] [Light] Other piece sets (two more flat ones of our own, two more 3D ones from Staunton-Pieces).
 - [x] [Claude] A few famous master games to play through (six classics, `chess-gui/data/famous-games.pgn`).
 
 ### Small extras (any time)
-- [ ] [Light] Game-over overlay in the GUI.
+- [x] [Light] Game-over overlay in the GUI.
 - [x] [Light] Use SAN in the normal game's move list (`Position::to_san`).
 - [x] [Claude] Realistic 3D board (`chess-gui/ui/boards.slint`), 2D switch, sliding pieces.
 - [x] [Claude] Flat board in the style of chess.com (now the default), dark window with a menu and one card per screen.
 - [x] [Light] Remember the 2D/3D choice; choice of board colours.
 - [x] [Light] Move and capture sounds.
-- [ ] [Claude] Learn mode in the terminal version (the book is already in `chess-core`).
-- [ ] [Light] More openings: Vienna Game, Four Knights and Scotch as White; replies to 1.e3 and 1.Nf3 as Black.
+- [x] [Claude] Learn mode in the terminal version (the book is already in `chess-core`).
+- [x] [Light] More openings: Vienna Game, Four Knights and Scotch as White; replies to 1.e3 and 1.Nf3 as Black.
 
 ## 3. Suggested daily routine (about 30 minutes)
 1. **5 min:** practise one opening here until a run is clean.
@@ -147,3 +147,7 @@ Checked at the source on 2026-12-26. The repository is public, so anything bundl
 2026-12-26 | claude-opus-5-6 | 7 | Puzzle Rush: rush.rs, rush_log.rs, puzzles/rush.rs. A miss is written to puzzles.txt as `rush`: reviewed, but not rated. bridge.rs split: refresh and helpers are in bridge/view.rs. Start and stop checked in the real window, a whole run only in tests.
 2026-12-26 | claude-opus-5-6 | 8 | Label and comment for every move of both sides, accuracy, progress page: games/rating.rs, game_log.rs, overview.rs, ui/stats.slint. puzzles.txt has new `day` rows (rating history). Stockfish support not built.
 2026-12-26 | claude-opus-5-6 | 9 | Bots (bots.rs), generated sounds (sounds.rs, new dependency rodio), board colours and settings, achievements, famous games. No other piece sets yet. Checked in the real window, except how the sounds sound.
+2026-12-26 | claude-opus-5-6 | 8 | Stockfish for the game review: uci.rs, "Engine" button on Games, `!!` for sacrifices (rating.rs). Falls back to the built-in engine. Checked in the real window with Stockfish 19.
+2026-12-26 | claude-opus-5-6 | extras | Game-over overlay, piece sets (ui/pieces.slint, settings file version 2, version 1 still read). A whole Puzzle Rush played in the real window.
+2026-12-26 | claude-opus-5-6 | extras | New crate chess-trainer (controller, trainer, line_log, progress_file, save moved from chess-gui). Learn mode in the terminal on top of it, tested with TestBackend only.
+2026-12-26 | claude-opus-5-6 | extras | Vienna, Four Knights, Scotch; 1.e3 and 1.Nf3 as Black: 18 openings, 80 lines. Every taught move of the whole book checked with Stockfish at depth 16; it corrected two of the new ones.

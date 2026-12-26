@@ -7,6 +7,7 @@ use crate::ai_worker::{AiWorker, RequestId};
 use crate::game_log::GameFile;
 use crate::games::GameReview;
 use crate::save::SAVE_DIR;
+use crate::uci::installed_stockfish;
 use chess_core::{Color, book};
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::path::{Path, PathBuf};
@@ -23,6 +24,10 @@ pub(super) struct Desk {
     log: GameFile,
     /// A problem with that file, or empty.
     warning: String,
+    /// The engine to use instead of the built-in one.
+    engine: Option<PathBuf>,
+    /// Why that engine is not used any more, or empty.
+    engine_problem: String,
 }
 
 impl Desk {
@@ -32,13 +37,29 @@ impl Desk {
         if self.pending.is_some_and(|(_, k)| k == key) {
             return;
         }
-        self.pending = self
-            .review
-            .job()
-            .map(|(position, depth)| (self.worker.start(position, depth), key));
+        self.pending = self.review.job().map(|(position, depth)| {
+            let id = match &self.engine {
+                Some(path) => self.worker.start_outside(position, path.clone(), depth),
+                None => self.worker.start(position, depth),
+            };
+            (id, key)
+        });
         if self.pending.is_none() {
             self.worker.stop();
         }
+    }
+
+    /// Reviews with another engine from now on, or with the built-in one.
+    fn use_engine(&mut self, engine: Option<PathBuf>) {
+        self.pending = None;
+        self.review.change_engine(engine.is_some());
+        self.engine = engine;
+    }
+
+    /// What is wrong at the moment, or empty.
+    fn problems(&self) -> String {
+        let all = [self.engine_problem.as_str(), self.warning.as_str()];
+        all.join(" ").trim().to_string()
     }
 
     /// Saves the accuracy of the game once it is known.
@@ -59,7 +80,15 @@ impl Desk {
         while let Some(reply) = self.worker.try_reply() {
             if self.pending == Some((reply.id, self.review.key())) {
                 self.pending = None;
-                self.review.answer(reply.info);
+                if reply.failed {
+                    self.use_engine(None);
+                    self.engine_problem =
+                        "The chosen program could not be used as a chess engine. The \
+                                           built-in engine continues."
+                            .into();
+                } else {
+                    self.review.answer(reply.info);
+                }
                 wanted = true;
             }
         }
@@ -98,6 +127,31 @@ pub(super) fn connect(ui: &MainWindow, state: &Shared) {
         });
     });
 
+    let (weak, shared) = (ui.as_weak(), Rc::clone(state));
+    panel.on_change_engine(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        let outside = shared
+            .try_borrow()
+            .is_ok_and(|st| st.settings.log.engine.is_some());
+        if outside {
+            return choose_engine(&ui, &shared, None);
+        }
+        if let Some(path) = installed_stockfish() {
+            return choose_engine(&ui, &shared, Some(path));
+        }
+        let dialog = rfd::AsyncFileDialog::new()
+            .set_title("Where is Stockfish? (Free at stockfishchess.org/download)")
+            .set_parent(&ui.window().window_handle())
+            .pick_file();
+        let (weak, shared) = (weak.clone(), Rc::clone(&shared));
+        let _ = slint::spawn_local(async move {
+            let path = dialog.await.map(|file| file.path().to_path_buf());
+            if let (Some(ui), Some(path)) = (weak.upgrade(), path) {
+                choose_engine(&ui, &shared, Some(path));
+            }
+        });
+    });
+
     panel.on_open_famous(action(ui, state, GameReview::open_famous));
     panel.on_back(action(ui, state, GameReview::back));
     panel.on_next(action(ui, state, GameReview::next));
@@ -128,13 +182,17 @@ pub(super) fn connect(ui: &MainWindow, state: &Shared) {
         let (Some(ui), Ok(mut st)) = (weak.upgrade(), shared.try_borrow_mut()) else {
             return;
         };
+        let st = &mut *st;
         let Some(desk) = &mut st.games else { return };
         let known = desk.review.cells();
         let wanted = desk.collect();
         desk.keep_searching();
         desk.save_accuracy();
-        ui.global::<Games>()
-            .set_warning(desk.warning.as_str().into());
+        ui.global::<Games>().set_warning(desk.problems().into());
+        if desk.engine.is_none() && st.settings.log.engine.take().is_some() {
+            let _ = st.settings.save(); // the engine has failed
+            ui.global::<Games>().set_outside_engine(false);
+        }
         // Only what can have changed: redrawing the board would cut off a sliding piece,
         // and refilling the list of games would disturb the open drop-down.
         if wanted {
@@ -161,16 +219,40 @@ fn open(ui: &MainWindow, st: &mut State) {
         let path = Path::new(SAVE_DIR).join("games.txt");
         let (log, warning) = GameFile::open(path, since_1970().as_secs());
         let warning = warning.unwrap_or_default();
+        let engine = st.settings.log.engine.as_ref().map(PathBuf::from);
+        let mut review = GameReview::new(openings);
+        review.change_engine(engine.is_some());
         ui.global::<Games>().set_warning(warning.as_str().into());
+        ui.global::<Games>().set_outside_engine(engine.is_some());
         st.games = Some(Desk {
-            review: GameReview::new(openings),
+            review,
             worker,
             pending: None,
             log,
             warning,
+            engine,
+            engine_problem: String::new(),
         });
     }
     st.screen = Screen::Games;
+}
+
+/// Switches to the engine at `path`, or to the built-in one, and remembers it.
+fn choose_engine(ui: &MainWindow, state: &Shared, path: Option<PathBuf>) {
+    let Ok(mut st) = state.try_borrow_mut() else {
+        return;
+    };
+    let st = &mut *st;
+    let Some(desk) = &mut st.games else { return };
+    st.settings.log.engine = path.as_ref().map(|p| p.to_string_lossy().into_owned());
+    // If it cannot be saved, the choice still holds until the app is closed.
+    let _ = st.settings.save();
+    ui.global::<Games>().set_outside_engine(path.is_some());
+    desk.engine_problem.clear();
+    desk.use_engine(path);
+    desk.keep_searching();
+    ui.global::<Games>().set_warning(desk.problems().into());
+    refresh(ui, st);
 }
 
 /// Runs `f` on the review, keeps the engine busy with the right game, and redraws.
@@ -245,6 +327,7 @@ fn show_moves(ui: &MainWindow, g: &GameReview) {
                     () if c.ends_with("??") => 2,
                     () if c.ends_with('?') => 1,
                     () if c.ends_with("?!") => 3,
+                    () if c.ends_with("!!") => 4,
                     () => 0,
                 })
             };

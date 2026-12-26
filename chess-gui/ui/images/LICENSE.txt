@@ -1,4 +1,4 @@
-The images in this folder come from Staunton-Pieces by clarkerubber (James Clarke),
+The images in this folder and in plain/ and jade/ come from Staunton-Pieces by clarkerubber (James Clarke),
 https://github.com/clarkerubber/Staunton-Pieces, used under this licence:
 
 The MIT License (MIT)

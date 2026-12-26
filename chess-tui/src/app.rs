@@ -6,6 +6,7 @@
 use crate::error::AppError;
 use crate::save;
 use chess_core::{AnyGame, Color, Move, MoveError, PieceKind, Square, sq};
+use chess_trainer::trainer::Trainer;
 use std::fmt::Display;
 use std::path::PathBuf;
 
@@ -76,6 +77,10 @@ pub struct App {
     pub running: bool,
     /// Where save files go.
     pub save_dir: PathBuf,
+    /// Learn mode, once it was opened (see `learn.rs`).
+    pub trainer: Option<Trainer>,
+    /// Whether Learn mode is on the screen instead of the game.
+    pub learning: bool,
 }
 
 impl App {
@@ -102,6 +107,8 @@ impl App {
             undo: Vec::new(),
             running: true,
             save_dir: PathBuf::from(save::SAVE_DIR),
+            trainer: None,
+            learning: false,
         }
     }
 
@@ -188,7 +195,11 @@ impl App {
 
     /// Moves the cursor by screen direction (`dr = 1` is up), respecting board flip.
     pub fn move_cursor(&mut self, df: i8, dr: i8) {
-        let (df, dr) = if self.flipped { (-df, -dr) } else { (df, dr) };
+        let (df, dr) = if self.black_at_bottom() {
+            (-df, -dr)
+        } else {
+            (df, dr)
+        };
         if let Some(sq) = self.cursor.offset(df, dr) {
             self.cursor = sq;
         }

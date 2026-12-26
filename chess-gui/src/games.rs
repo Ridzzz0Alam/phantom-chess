@@ -54,6 +54,8 @@ pub struct GameReview {
     board: Controller,
     /// Whether the games are the built-in famous ones: told, not judged.
     famous: bool,
+    /// Whether a strong engine looks at the moves, so that it can tell brilliant ones.
+    strong: bool,
     /// Why there is nothing to show.
     problem: String,
 }
@@ -72,6 +74,7 @@ impl GameReview {
             ply: 0,
             board: Controller::default(),
             famous: false,
+            strong: false,
             problem: HOW_TO.into(),
         }
     }
@@ -132,6 +135,13 @@ impl GameReview {
         }
         self.prepare_review();
         self.go_to(self.ply);
+    }
+
+    /// Starts all reviews again, for another engine.
+    pub fn change_engine(&mut self, strong: bool) {
+        self.strong = strong;
+        self.reviews.clear();
+        self.prepare_review();
     }
 
     fn prepare_review(&mut self) {
@@ -236,7 +246,8 @@ impl GameReview {
         self.review().map_or(&[], |r| &r.analysis.mistakes)
     }
 
-    /// Every move in standard notation, with `?!`, `?` and `??` for bad ones. The first cell
+    /// Every move in standard notation, with `?!`, `?` and `??` for bad
+    /// ones and `!!` for brilliant ones. The first cell
     /// is `"…"` if Black moved first.
     pub fn cells(&self) -> Vec<String> {
         let Some(game) = &self.game else {

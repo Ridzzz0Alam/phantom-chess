@@ -5,7 +5,9 @@
 //! ([`move_cursor`]) that returns a closure.
 
 use crate::app::{App, Mode};
+use crate::learn::{other_line, other_opening};
 use chess_core::PieceKind;
+use chess_trainer::trainer::Trainer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 /// Something a key does.
@@ -43,9 +45,15 @@ fn move_cursor(df: i8, dr: i8) -> impl Fn(&mut App) {
     move |app| app.move_cursor(df, dr)
 }
 
-/// The key table for normal mode.
+/// Another one: a closure that lets the lesson do something.
+fn lesson(act: fn(&mut Trainer)) -> impl Fn(&mut App) {
+    move |app| app.teach(act)
+}
+
+/// The key tables for the normal game and for Learn mode.
 pub struct Keymap {
     bindings: Vec<Binding>,
+    learn: Vec<Binding>,
 }
 
 impl Default for Keymap {
@@ -100,15 +108,86 @@ impl Keymap {
             bind([Char('o')], "o", "open (load) a save", App::begin_load),
             bind([Char('r')], "r", "resign (side to move)", App::resign),
             bind([Char('d')], "d", "agree to a draw", App::draw),
+            bind([Char('L')], "L", "learn openings", App::open_learn),
             bind([Char('?')], "?", "this help", App::show_help),
             bind([Char('q')], "q", "quit", App::quit),
         ];
-        Keymap { bindings }
+        Keymap {
+            bindings,
+            learn: Keymap::learn_mode(),
+        }
     }
 
-    /// All bindings, in help-screen order.
-    pub fn bindings(&self) -> &[Binding] {
-        &self.bindings
+    fn learn_mode() -> Vec<Binding> {
+        use KeyCode::{BackTab, Char, Down, Enter, Esc, Left, PageDown, PageUp, Right, Tab, Up};
+        vec![
+            bind(
+                [Char('n')],
+                "n",
+                "next move, explained",
+                lesson(Trainer::next),
+            ),
+            bind([Char('b')], "b", "one move back", lesson(Trainer::back)),
+            bind(
+                [Char('p')],
+                "p",
+                "practise from memory",
+                lesson(Trainer::practise),
+            ),
+            bind([Char('h')], "h", "hint", lesson(Trainer::hint)),
+            bind(
+                [Char('d')],
+                "d",
+                "review what is due today",
+                lesson(Trainer::review),
+            ),
+            bind([Up], "↑ ↓ ← →", "move the cursor", move_cursor(0, 1)),
+            bind([Down], "", "", move_cursor(0, -1)),
+            bind([Left], "", "", move_cursor(-1, 0)),
+            bind([Right], "", "", move_cursor(1, 0)),
+            bind(
+                [Enter, Char(' ')],
+                "Enter / Space",
+                "select piece / move it here",
+                App::click_lesson,
+            ),
+            bind(
+                [Tab],
+                "Tab",
+                "next line (Shift+Tab: previous)",
+                other_line(1),
+            ),
+            bind([BackTab], "", "", other_line(-1)),
+            bind(
+                [PageDown, Char(']')],
+                "PgDn / ]",
+                "next opening",
+                other_opening(1),
+            ),
+            bind(
+                [PageUp, Char('[')],
+                "PgUp / [",
+                "previous opening",
+                other_opening(-1),
+            ),
+            bind([Char('g')], "g", "glyphs ↔ letters", App::toggle_ascii),
+            bind([Char('?')], "?", "this help", App::show_help),
+            bind(
+                [Char('q'), Esc],
+                "q / Esc",
+                "back to the game",
+                App::close_learn,
+            ),
+        ]
+    }
+
+    /// The bindings that work now, in help-screen order.
+    pub fn bindings(&self, app: &App) -> &[Binding] {
+        if app.learning {
+            &self.learn
+        } else {
+            &self.bindings
+        }
     }
 
     /// Dispatches one key press according to the current mode.
@@ -119,7 +198,11 @@ impl Keymap {
         }
         match app.mode {
             Mode::Normal => {
-                if let Some(binding) = self.bindings.iter().find(|b| b.keys.contains(&key.code)) {
+                if let Some(binding) = self
+                    .bindings(app)
+                    .iter()
+                    .find(|b| b.keys.contains(&key.code))
+                {
                     (binding.action)(app);
                 }
             }
@@ -160,11 +243,13 @@ mod tests {
     #[test]
     fn no_key_is_bound_twice() {
         let keymap = Keymap::new();
-        let mut seen = Vec::new();
-        for b in keymap.bindings() {
-            for k in &b.keys {
-                assert!(!seen.contains(k), "{k:?} bound twice");
-                seen.push(*k);
+        for table in [&keymap.bindings, &keymap.learn] {
+            let mut seen = Vec::new();
+            for b in table {
+                for k in &b.keys {
+                    assert!(!seen.contains(k), "{k:?} bound twice");
+                    seen.push(*k);
+                }
             }
         }
     }

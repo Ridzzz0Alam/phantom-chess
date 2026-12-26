@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["chess-core", "chess-tui", "chess-gui"]
+members = ["chess-core", "chess-trainer", "chess-tui", "chess-gui"]
 
 [workspace.package]
 edition = "2024"

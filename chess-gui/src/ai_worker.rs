@@ -10,8 +10,10 @@
 //!   copies in a finished iteration, never during the search itself.
 
 use crate::bots::bot;
+use crate::uci::Uci;
 use chess_core::Position;
 use chess_core::ai::{self, SearchInfo};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, PoisonError, TryLockError};
@@ -27,6 +29,8 @@ pub struct SearchReply {
     pub id: RequestId,
     /// Result of the last completed depth.
     pub info: SearchInfo,
+    /// Whether an outside engine was wanted but could not be used.
+    pub failed: bool,
 }
 
 /// Who chooses the move.
@@ -35,6 +39,8 @@ enum Player {
     Engine(u8),
     /// The bot of this level, with a seed for its whims.
     Bot(u8, u64),
+    /// Another program, or if it fails the engine with this depth.
+    Outside(PathBuf, u8),
 }
 
 /// One job for the worker thread.
@@ -69,9 +75,11 @@ impl AiWorker {
 
         let handle = thread::spawn(move || {
             // Ends when the GUI drops its `Sender` (or the reply side is gone).
+            let mut outside: Option<Uci> = None;
             while let Ok(req) = request_rx.recv() {
                 publish(&shared, SearchInfo::default());
                 let report = |info: &SearchInfo| publish(&shared, *info);
+                let mut failed = false;
                 let info = match req.player {
                     Player::Engine(depth) => {
                         ai::search_with(&req.position, depth, &req.stop, report)
@@ -79,8 +87,21 @@ impl AiWorker {
                     Player::Bot(level, seed) => {
                         bot(level).choose(&req.position, seed, &req.stop, report)
                     }
+                    Player::Outside(path, depth) => {
+                        ask_outside(&mut outside, &path, &req.position, &req.stop).unwrap_or_else(
+                            || {
+                                failed = !req.stop.load(Ordering::Relaxed);
+                                ai::search(&req.position, depth, &req.stop)
+                            },
+                        )
+                    }
                 };
-                if reply_tx.send(SearchReply { id: req.id, info }).is_err() {
+                let reply = SearchReply {
+                    id: req.id,
+                    info,
+                    failed,
+                };
+                if reply_tx.send(reply).is_err() {
                     break;
                 }
                 notify();
@@ -106,6 +127,12 @@ impl AiWorker {
     /// The same for a move by the bot of `level`.
     pub fn start_bot(&mut self, position: Position, level: u8, seed: u64) -> RequestId {
         self.send(position, Player::Bot(level, seed))
+    }
+
+    /// The same with another engine, a program at `path`. If it cannot be used, the
+    /// built-in engine answers and the reply says so.
+    pub fn start_outside(&mut self, position: Position, path: PathBuf, depth: u8) -> RequestId {
+        self.send(position, Player::Outside(path, depth))
     }
 
     fn send(&mut self, position: Position, player: Player) -> RequestId {
@@ -157,6 +184,23 @@ impl Drop for AiWorker {
             let _ = handle.join();
         }
     }
+}
+
+/// Lets the outside engine search, starting it if needed. After a failure it is
+/// dropped, so the next request starts it afresh.
+fn ask_outside(
+    engine: &mut Option<Uci>,
+    path: &Path,
+    position: &Position,
+    stop: &AtomicBool,
+) -> Option<SearchInfo> {
+    let mut running = match engine.take() {
+        Some(running) => running,
+        None => Uci::start(path, stop).ok()?,
+    };
+    let info = running.search(position, stop).ok()?;
+    *engine = Some(running);
+    Some(info)
 }
 
 /// Copies `info` into the shared progress slot, holding the lock only for the copy.
@@ -245,6 +289,15 @@ mod tests {
             assert!(Instant::now() < deadline, "no progress published");
             thread::sleep(Duration::from_millis(5));
         }
+    }
+
+    #[test]
+    fn the_built_in_engine_steps_in_for_a_missing_program() {
+        let mut worker = spawn();
+        worker.start_outside(mate_in_one(), "no-such-engine".into(), 3);
+        let reply = wait_reply(&worker);
+        assert!(reply.failed);
+        assert_eq!(reply.info.best_move.unwrap().to_string(), "a1a8");
     }
 
     #[test]

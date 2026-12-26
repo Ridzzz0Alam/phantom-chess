@@ -5,6 +5,7 @@
 mod app;
 mod error;
 mod input;
+mod learn;
 mod prompt;
 mod save;
 mod ui;

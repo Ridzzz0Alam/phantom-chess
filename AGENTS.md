@@ -8,7 +8,7 @@ The full roadmap is in **PLAN.md**. Read only the phase you are working on, not 
 A complete chess game in Rust. It began as a university project (finished and graded) and is now the
 owner's personal chess trainer; new work follows PLAN.md. `chess-core` is a library with the rules engine;
 the turn order is enforced with **phantom types** (`Game<WhiteToMove>` / `Game<BlackToMove>`).
-`chess-tui` is the terminal front-end (Ratatui). `chess-gui` is the Slint GUI, including Learn mode.
+`chess-tui` is the terminal front-end (Ratatui). `chess-gui` is the Slint GUI. `chess-trainer` is what both share: the board state and Learn mode.
 
 ## Commands
 ```bash
@@ -61,8 +61,12 @@ Before saying a task is done, **all four must pass**: build, test, clippy, fmt.
 | Standard notation (`Nf3`) | `chess-core/src/san.rs` |
 | Opening book: text, parser | `chess-core/data/openings.txt`, `chess-core/src/book.rs` |
 | Puzzles: text, parser; picking script | `chess-core/data/puzzles.txt` (generated), `chess-core/src/puzzle.rs`; `scripts/pick-puzzles.sh` |
-| Learn mode logic; reviews; results file | `chess-gui/src/trainer.rs`; `chess-gui/src/trainer/review.rs`; `chess-gui/src/line_log.rs` |
-| Safe saving of progress files (shared) | `chess-gui/src/progress_file.rs` |
+| Learn mode logic; reviews; results file | `chess-trainer/src/trainer.rs`; `chess-trainer/src/trainer/review.rs`; `chess-trainer/src/line_log.rs` |
+| Board that takes clicks; GUI's FEN saves | `chess-trainer/src/controller.rs`; `chess-trainer/src/save.rs` |
+| Learn mode in the terminal | `chess-tui/src/learn.rs`, `chess-tui/src/ui/lesson.rs` |
+| Stockfish (optional, UCI) | `chess-gui/src/uci.rs`, used by `chess-gui/src/ai_worker.rs` and `chess-gui/src/bridge/games.rs` |
+| Piece sets | `chess-gui/ui/pieces.slint`; flat ones drawn by `scripts/draw-pieces.sh` |
+| Safe saving of progress files (shared) | `chess-trainer/src/progress_file.rs` |
 | PGN reader | `chess-core/src/pgn.rs` |
 | Coach for games against the computer; engine and buttons | `chess-gui/src/coach.rs`; `chess-gui/src/bridge/coach.rs` |
 | Endgame table (K+Q/R/P v K); drills, their positions, results | `chess-core/src/endgame.rs`; `chess-gui/src/drills.rs`, `chess-gui/src/drills/*.rs`, `chess-gui/src/drill_log.rs` |

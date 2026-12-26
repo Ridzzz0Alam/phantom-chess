@@ -5,12 +5,12 @@
 > right now* and *what to do next*. Update the "Current state" and "Next steps" sections at the end
 > of every session.
 
-_Last updated: 2026-12-26 (session 7: Phases 6 to 9)_
+_Last updated: 2026-12-26 (session 7: Phases 6 to 9 and all extras)_
 
 ## Current state
 - **The university project is finished and graded.** The project is now the owner's personal chess trainer;
   the roadmap is the new PLAN.md. The idea of replacing chess with a space shooter (PLAN2.md) is dropped.
-- **Phase 1 (Learn openings) is done** in the GUI: 13 openings, 51 lines, study and practice modes.
+- **Phase 1 (Learn openings) is done** in the GUI and the terminal: 18 openings, 80 lines, study and practice modes.
 - **Phase 3 (puzzles) is done**: 4,579 puzzles rated 400–1200, own puzzle rating, hints, solutions, theme filter; missed
   puzzles come back after 1, 2, 4, 8 days. Results are in `saves/puzzles.txt` (relative to the start folder).
 - **Phase 2 (remember openings) is done**: results per line in `saves/training.txt`, reviews after 1, 2, 4… 64 days,
@@ -22,7 +22,10 @@ _Last updated: 2026-12-26 (session 7: Phases 6 to 9)_
   two-step hints, opening names.
 - **Phases 6 to 9 are done** (committed and pushed to `main`): Endgames (7 drills against perfect play), Rush,
   full game review with accuracy, Progress page, six bots, board colours, sounds, famous games.
-  Left out: Stockfish support (optional) and other piece sets.
+- **Every item in PLAN.md is ticked.** The last ones (Stockfish support, piece sets, game-over overlay, Learn mode in the terminal, five
+  openings) are committed and pushed to `main` too.
+- The crate `chess-trainer` holds what both front-ends share; `chess-gui/src/main.rs` imports its modules, so `crate::controller`
+  still works there.
 - New files in `saves/`: `endgames.txt`, `rush.txt`, `games.txt`, `settings.txt`. An older version of the app cannot read a
   `puzzles.txt` written by this one (new `day` and `rush` rows); it would move it aside.
 - The GUI follows chess.com's layout: menu (Play / Puzzles / Rush / Learn / Endgames / Games / Progress), board with player rows, one card per screen.
@@ -34,17 +37,18 @@ _Last updated: 2026-12-26 (session 7: Phases 6 to 9)_
 
 ### How to run
 - `cargo run --release -p chess-gui`, then choose a screen in the menu.
-- `cargo run -p chess-tui` for the terminal version (no Learn mode there yet). Press `?` for keys.
+- `cargo run -p chess-tui` for the terminal version (press `L` for Learn mode). Press `?` for keys.
 
 ## Next steps
 1. **Owner:** use Learn, "Due today" and the puzzles for a few days, and note
    anything confusing.
 2. **Owner:** open a real PGN download from chess.com in Games; report any game or explanation that looks wrong.
 3. **Owner:** play a few games against the coach; note warnings that come too often, too late or not at all.
-4. **Not tried in the real window yet:** solving puzzles in a Rush and "Practise the misses", and playing the rook, escort,
-   opposition and corner drills to the end. Unit tests cover them.
+4. **Not tried in the real window yet:** playing the rook, escort, opposition and corner drills to the end;
+   Learn mode in a real terminal. Unit tests cover them.
 5. **Owner:** listen to the sounds (nobody has yet), and say which bot feels right.
-6. Left in PLAN.md: optional Stockfish support, other piece sets, more openings, a game-over overlay.
+6. **Owner:** optional: install Stockfish and choose it under Games → Engine.
+7. The plan is finished; new ideas need new entries in PLAN.md.
 
 ## Session log
 - **2026-11-20**: Phases 1–7 in one session. Engine, FEN, move generation (perft-verified),
@@ -70,8 +74,12 @@ _Last updated: 2026-12-26 (session 7: Phases 6 to 9)_
   has new phases 5 to 9 after comparing with chess.com's Diamond membership. Tested in the real window.
 - **2026-12-26 (session 7)**: Phase 5 committed. Phases 6 to 9 built. New dependency `rodio` (sound; on Linux it needs the
   ALSA development package to build).
+- **2026-12-26 (session 7, second part)**: Phases 6 to 9 committed. Then the rest of PLAN.md, see its Progress Log.
 
 ## Decisions worth remembering
+- Only Stockfish may call a move brilliant: the built-in engine calls real sacrifices blunders.
+- Both front-ends write `saves/training.txt`; running them at the same time can lose results.
+- A sleeping, wrong or missing outside engine is dropped for good (setting back to built-in) with a message, never retried silently.
 - Endgame drills use the exact table, never the search. The player always has White. A draw by repetition in a drill that
   should be won is not saved as a run.
 - Pip and Nell may allow mate in one: they look too short a way ahead to see it, and beginners should be able to win.

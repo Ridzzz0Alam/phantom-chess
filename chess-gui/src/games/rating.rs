@@ -11,6 +11,8 @@ use chess_core::{Color, Move, PieceKind, Position};
 pub enum Label {
     Book,
     Forced,
+    /// The best move, and it gives up material.
+    Brilliant,
     Best,
     Excellent,
     Good,
@@ -23,6 +25,7 @@ impl Label {
     /// The usual sign after the move.
     pub fn mark(self) -> &'static str {
         match self {
+            Label::Brilliant => "!!",
             Label::Inaccuracy => "?!",
             Label::Mistake => "?",
             Label::Blunder => "??",
@@ -97,7 +100,16 @@ impl GameReview {
     /// The label of the move at `ply`, as far as it is known yet.
     pub fn label(&self, ply: usize) -> Option<Label> {
         let position = self.game.as_ref()?.positions.get(ply)?;
-        self.review()?.label(position, ply)
+        let label = self.review()?.label(position, ply)?;
+        let brilliant = || {
+            let check = self.review()?.check(ply)?;
+            Some(is_brilliant(position, check))
+        };
+        // The built-in engine is not strong enough to tell a sacrifice from a blunder.
+        if self.strong && label == Label::Best && brilliant() == Some(true) {
+            return Some(Label::Brilliant);
+        }
+        Some(label)
     }
 
     /// A comment on a move that is no mistake of the player's.
@@ -115,6 +127,9 @@ impl GameReview {
             None => format!("{who} played {played}.{fact}"),
             Some(Label::Book) => format!("{played} is in your opening book."),
             Some(Label::Forced) => format!("{played} was the only legal move.{fact}"),
+            Some(Label::Brilliant) => format!(
+                "{played}!! is brilliant! It gives up material, and it is still the best move.{fact}"
+            ),
             Some(Label::Best) => format!("{played} is the best move!{fact}"),
             Some(Label::Excellent) => format!("{played} is excellent.{fact}"),
             Some(Label::Good) => {
@@ -161,6 +176,41 @@ impl GameReview {
             -299..=-100 => format!("Your opponent is better ({pawns})."),
             _ => format!("Your opponent is winning ({pawns})."),
         })
+    }
+}
+
+/// Whether the best move is a real sacrifice: not in a game that is won anyway, and
+/// without ending up worse.
+fn is_brilliant(position: &Position, check: &Check) -> bool {
+    let quick_mate = check.before > 0 && mate_in(check.before).is_some();
+    let won_anyway = check.before >= 700 && !quick_mate;
+    check.played_best && !won_anyway && check.after >= -50 && gives_up(position, check.best) >= 2
+}
+
+/// How much material the opponent can win by taking a piece after this move, in pawns.
+fn gives_up(position: &Position, mv: Move) -> i32 {
+    let value = |square| position_value(after(position, mv).piece_at(square).map(|p| p.kind));
+    let next = after(position, mv);
+    let won = position_value(position.piece_at(mv.to).map(|p| p.kind));
+    let offers = next.legal_moves().into_iter().filter_map(|take| {
+        let victim = value(take.to);
+        if victim < 3 {
+            return None; // pawns are given up all the time
+        }
+        let then = after(&next, take);
+        let retaken = then.legal_moves().iter().any(|back| back.to == take.to);
+        Some(victim - if retaken { value(take.from) } else { 0 })
+    });
+    offers.max().unwrap_or(0) - won
+}
+
+fn position_value(piece: Option<PieceKind>) -> i32 {
+    match piece {
+        Some(PieceKind::Pawn) => 1,
+        Some(PieceKind::Knight | PieceKind::Bishop) => 3,
+        Some(PieceKind::Rook) => 5,
+        Some(PieceKind::Queen) => 9,
+        Some(PieceKind::King) | None => 0,
     }
 }
 

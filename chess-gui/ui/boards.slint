@@ -2,6 +2,7 @@
 // (flat, in the style of chess.com). Both draw the squares first and the pieces on
 // top, so tall or sliding pieces are never cut off by a neighbouring square.
 
+import { Pieces } from "pieces.slint";
 import { Look } from "widgets.slint";
 
 // One board square, already in display order (row 0 = top).
@@ -47,19 +48,7 @@ component Piece3D inherits Sliding {
         x: root.width / 2 - self.width * 0.49;
         y: root.height * 0.54 - self.height * 0.70;
         image-rendering: smooth;
-        source: root.data.white-piece
-            ? (root.data.kind == "k" ? @image-url("images/white-king.png")
-            : root.data.kind == "q" ? @image-url("images/white-queen.png")
-            : root.data.kind == "r" ? @image-url("images/white-rook.png")
-            : root.data.kind == "b" ? @image-url("images/white-bishop.png")
-            : root.data.kind == "n" ? @image-url("images/white-knight.png")
-            : @image-url("images/white-pawn.png"))
-            : (root.data.kind == "k" ? @image-url("images/black-king.png")
-            : root.data.kind == "q" ? @image-url("images/black-queen.png")
-            : root.data.kind == "r" ? @image-url("images/black-rook.png")
-            : root.data.kind == "b" ? @image-url("images/black-bishop.png")
-            : root.data.kind == "n" ? @image-url("images/black-knight.png")
-            : @image-url("images/black-pawn.png"));
+        source: Pieces.solid(root.data.kind, root.data.white-piece);
     }
 }
 
@@ -161,19 +150,7 @@ component Piece2D inherits Sliding {
         width: 100%;
         height: 100%;
         image-rendering: smooth;
-        source: root.data.white-piece
-            ? (root.data.kind == "k" ? @image-url("images/flat/white-king.svg")
-            : root.data.kind == "q" ? @image-url("images/flat/white-queen.svg")
-            : root.data.kind == "r" ? @image-url("images/flat/white-rook.svg")
-            : root.data.kind == "b" ? @image-url("images/flat/white-bishop.svg")
-            : root.data.kind == "n" ? @image-url("images/flat/white-knight.svg")
-            : @image-url("images/flat/white-pawn.svg"))
-            : (root.data.kind == "k" ? @image-url("images/flat/black-king.svg")
-            : root.data.kind == "q" ? @image-url("images/flat/black-queen.svg")
-            : root.data.kind == "r" ? @image-url("images/flat/black-rook.svg")
-            : root.data.kind == "b" ? @image-url("images/flat/black-bishop.svg")
-            : root.data.kind == "n" ? @image-url("images/flat/black-knight.svg")
-            : @image-url("images/flat/black-pawn.svg"));
+        source: Pieces.flat(root.data.kind, root.data.white-piece);
     }
 }
 
