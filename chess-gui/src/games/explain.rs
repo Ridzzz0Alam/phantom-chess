@@ -11,6 +11,7 @@ pub fn explain(position: &Position, played: Move, mistake: &Mistake) -> String {
         after: after(position, played),
         played,
         mistake,
+        tell: true,
     };
     let best = san(position, mistake.best);
     let (why, tip) = e.why();
@@ -28,6 +29,19 @@ pub fn explain(position: &Position, played: Move, mistake: &Mistake) -> String {
     format!("{why}{better}\n{tip}")
 }
 
+/// What is wrong with the move, and a tip, without giving the better move away: for
+/// a player who may still take it back.
+pub fn warn(position: &Position, played: Move, mistake: &Mistake) -> (String, &'static str) {
+    Explainer {
+        before: position,
+        after: after(position, played),
+        played,
+        mistake,
+        tell: false,
+    }
+    .why()
+}
+
 const TIP_SAFE: &str = "Tip: before you move, ask what your opponent can take afterwards.";
 const TIP_CHECKS: &str = "Tip: before you move, look at every check your opponent could give.";
 const TIP_LOOK: &str = "Tip: look at your checks and captures first, on every move.";
@@ -37,6 +51,8 @@ struct Explainer<'a> {
     after: Position,
     played: Move,
     mistake: &'a Mistake,
+    /// Whether the better move may be named.
+    tell: bool,
 }
 
 impl Explainer<'_> {
@@ -66,6 +82,8 @@ impl Explainer<'_> {
             && let Some(n) = mate_in(m.before)
         {
             let why = match n {
+                1 if !self.tell => "You can give checkmate in one move here!".into(),
+                _ if !self.tell => format!("You can force checkmate in {n} moves here!"),
                 1 => format!("You missed checkmate: {best_san}!"),
                 _ => format!("You missed checkmate in {n} moves, starting with {best_san}."),
             };
@@ -73,6 +91,13 @@ impl Explainer<'_> {
         }
         // Nothing was lost compared with the board as it stood: a missed chance.
         if m.after >= evaluate(self.before) - 120 {
+            if !self.tell {
+                let why = format!(
+                    "There is a much stronger move: you can win {}.",
+                    self.worth()
+                );
+                return (why, TIP_LOOK);
+            }
             return (self.missed(&best_san), TIP_LOOK);
         }
         let why = self

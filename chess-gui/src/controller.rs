@@ -5,6 +5,7 @@
 //! game on success, the unchanged one on error).
 
 use crate::save;
+use chess_core::opening_names::opening_name;
 use chess_core::{AnyGame, Color, Move, Piece, PieceKind, Position, Square};
 use std::path::Path;
 
@@ -390,6 +391,16 @@ impl Controller {
                     .unwrap_or_else(|| mv.to_string())
             })
             .collect()
+    }
+
+    /// The name of the opening played, if the game began at the usual start.
+    pub fn opening(&self) -> Option<&'static str> {
+        let history = self.game.as_ref()?.history();
+        let first = self.undo.len().checked_sub(history.len())?;
+        let start = self.undo.get(first)?.position();
+        (*start == Position::startpos())
+            .then(|| opening_name(&self.sans(history)))
+            .flatten()
     }
 
     /// Move list lines such as `"1. e4  e5"` (`"1. …  e5"` if Black moved first).

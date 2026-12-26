@@ -1,11 +1,26 @@
-// The normal game's card, on one board or against the computer.
+// The normal game's card: on one board, against the computer, or with the coach.
 
 import { LineEdit } from "std-widgets.slint";
-import { MainButton, PlainButton, Card, CardBody, CardFooter, MoveTable, MoveRow, Theme } from "widgets.slint";
+import { MainButton, PlainButton, Card, CardBody, CardFooter, Coach, MoveTable, MoveRow, Theme } from "widgets.slint";
+
+// Filled and handled in bridge/coach.rs.
+export global Coaching {
+    in property <bool> active;
+    in property <string> message;
+    in property <bool> warned;      // the last move is a mistake: take it back?
+    in property <bool> can-hint;
+
+    callback start();
+    callback hint();
+    callback take-back();
+    callback play-on();
+    callback finished();            // invoked from the engine thread via the event loop
+}
 
 export component PlayPanel inherits Card {
     in property <string> status;
     in property <string> ai-info;
+    in property <string> opening;
     in property <bool> vs-ai;
     in property <int> depth;
     in-out property <string> save-name;
@@ -26,7 +41,8 @@ export component PlayPanel inherits Card {
         HorizontalLayout {
             spacing: 8px;
             PlainButton { text: "Two players"; chosen: !root.vs-ai; clicked => { root.vs-ai-toggled(false); } }
-            PlainButton { text: "Computer"; chosen: root.vs-ai; clicked => { root.vs-ai-toggled(true); } }
+            PlainButton { text: "Computer"; chosen: root.vs-ai && !Coaching.active; clicked => { root.vs-ai-toggled(true); } }
+            PlainButton { text: "Coach"; chosen: Coaching.active; clicked => { Coaching.start(); } }
         }
         if root.vs-ai: HorizontalLayout {
             spacing: 5px;
@@ -37,7 +53,13 @@ export component PlayPanel inherits Card {
                 clicked => { root.depth-changed(level); }
             }
         }
-        Rectangle {
+        if Coaching.active: Coach {
+            picture: @image-url("images/flat/white-knight.svg");
+            message: Coaching.message;
+            min-bubble-height: 118px;
+        }
+        if Coaching.active && !Coaching.warned: Text { text: root.status; color: Theme.muted; wrap: word-wrap; font-size: 13px; }
+        if !Coaching.active: Rectangle {
             background: #2f2d2a;
             border-radius: 6px;
             VerticalLayout {
@@ -47,6 +69,7 @@ export component PlayPanel inherits Card {
                 if root.ai-info != "": Text { text: root.ai-info; color: Theme.muted; wrap: word-wrap; font-size: 12px; }
             }
         }
+        if root.opening != "": Text { text: root.opening; color: Theme.text; font-size: 13px; font-weight: 700; overflow: elide; }
         MoveTable { moves: root.moves; }
         HorizontalLayout {
             spacing: 8px;
@@ -56,7 +79,14 @@ export component PlayPanel inherits Card {
         }
     }
     CardFooter {
-        PlainButton { text: "Undo move"; clicked => { root.undo(); } }
+        buttons := HorizontalLayout {
+            property <bool> warned: Coaching.active && Coaching.warned;
+            spacing: 8px;
+            if buttons.warned: PlainButton { text: "Take it back"; chosen: true; clicked => { Coaching.take-back(); } }
+            if buttons.warned: PlainButton { text: "Play it anyway"; clicked => { Coaching.play-on(); } }
+            if !buttons.warned && Coaching.active: PlainButton { text: "Hint"; enabled: Coaching.can-hint; clicked => { Coaching.hint(); } }
+            if !buttons.warned: PlainButton { text: "Undo move"; clicked => { root.undo(); } }
+        }
         MainButton { text: "New game"; clicked => { root.new-game(); } }
     }
 }

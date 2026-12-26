@@ -2,9 +2,9 @@
 //! opening book and which moves were mistakes. Slint-free; the engine runs elsewhere
 //! (see [`GameReview::job`]). Nothing leaves the computer.
 
-mod analysis;
-mod explain;
-mod left_book;
+pub mod analysis;
+pub mod explain;
+pub mod left_book;
 mod words;
 
 use crate::controller::{Controller, SquareView};

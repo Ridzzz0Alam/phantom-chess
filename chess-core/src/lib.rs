@@ -19,6 +19,7 @@ pub mod macros;
 pub mod ai;
 pub mod movegen;
 pub mod mv;
+pub mod opening_names;
 pub mod outcome;
 pub mod pgn;
 pub mod piece;

@@ -64,6 +64,8 @@ Before saying a task is done, **all four must pass**: build, test, clippy, fmt.
 | Learn mode logic; reviews; results file | `chess-gui/src/trainer.rs`; `chess-gui/src/trainer/review.rs`; `chess-gui/src/line_log.rs` |
 | Safe saving of progress files (shared) | `chess-gui/src/progress_file.rs` |
 | PGN reader | `chess-core/src/pgn.rs` |
+| Coach for games against the computer; engine and buttons | `chess-gui/src/coach.rs`; `chess-gui/src/bridge/coach.rs` |
+| Opening names (CC0 list) | `chess-core/src/opening_names.rs`, `chess-core/data/opening-names.tsv` |
 | Game review: state, engine jobs, explanations, book departure | `chess-gui/src/games.rs`, `chess-gui/src/games/*.rs`, `chess-gui/src/bridge/games.rs` |
 | Puzzles from own games: file; trainer part | `chess-gui/src/own_puzzles.rs`; `chess-gui/src/puzzles/own.rs` |
 | Puzzle trainer logic; rating, reviews, results file | `chess-gui/src/puzzles.rs`; `chess-gui/src/puzzle_log.rs` |

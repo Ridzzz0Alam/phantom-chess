@@ -5,10 +5,10 @@ import { Palette } from "std-widgets.slint";
 import { SquareData, Board2D, Board3D } from "boards.slint";
 import { Games, GamesPanel } from "games.slint";
 import { Learn, LearnPanel } from "learn.slint";
-import { PlayPanel } from "play.slint";
+import { Coaching, PlayPanel } from "play.slint";
 import { Puzzles, PuzzlePanel } from "puzzles.slint";
 import { MenuItem, MoveRow, PlayerRow, PlainButton, Theme } from "widgets.slint";
-export { Games, Learn, Puzzles }
+export { Coaching, Games, Learn, Puzzles }
 
 component PromotionPiece inherits Rectangle {
     in property <image> piece;
@@ -35,6 +35,7 @@ export component MainWindow inherits Window {
     in property <[MoveRow]> moves;
     in property <string> status;
     in property <string> ai-info;
+    in property <string> opening;          // its name, if known
     in property <bool> promoting;
     in property <bool> white-to-move;      // on the board shown
     in property <bool> white-at-bottom: true;
@@ -67,7 +68,8 @@ export component MainWindow inherits Window {
         if root.reviewing {
             return white ? Games.white-name : Games.black-name;
         }
-        return !root.vs-ai ? (white ? "White" : "Black") : white == root.computer-white ? "Computer" : "You";
+        return !root.vs-ai ? (white ? "White" : "Black") : white != root.computer-white ? "You"
+            : Coaching.active ? "Coach" : "Computer";
     }
 
     HorizontalLayout {
@@ -170,6 +172,7 @@ export component MainWindow inherits Window {
             if root.playing: PlayPanel {
                 status: root.status;
                 ai-info: root.ai-info;
+                opening: root.opening;
                 vs-ai: root.vs-ai;
                 depth: root.depth;
                 save-name <=> root.save-name;

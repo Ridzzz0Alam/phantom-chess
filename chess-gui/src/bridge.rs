@@ -8,6 +8,7 @@
 //! `ai-finished` into the event loop (`upgrade_in_event_loop`), and that
 //! handler collects the reply with the non-blocking `try_reply`.
 
+mod coach;
 mod games;
 mod learn;
 mod puzzles;
@@ -50,6 +51,8 @@ struct State {
     puzzles: Option<PuzzleTrainer>,
     /// Game review, created on first use, with its own board and engine thread.
     games: Option<games::Desk>,
+    /// The coach for games against the computer, created on first use.
+    coach: Option<coach::CoachDesk>,
     screen: Screen,
     /// What the board last showed: the screen, and how many moves.
     shown: Cell<(Screen, usize)>,
@@ -60,6 +63,12 @@ struct State {
 type Shared = Rc<RefCell<State>>;
 
 impl State {
+    /// Brings the coach and the computer up to date after any change of the game.
+    fn sync(&mut self) {
+        self.sync_coach();
+        self.sync_ai();
+    }
+
     /// Starts or cancels the computer's search to match the controller.
     fn sync_ai(&mut self) {
         if !self.ctl.thinking() && self.pending.take().is_some() {
@@ -67,6 +76,7 @@ impl State {
             self.worker.stop();
         }
         if self.pending.is_none()
+            && !self.coach_holds()
             && let Some(position) = self.ctl.computer_to_move()
         {
             self.pending = Some(self.worker.start(position, self.ctl.depth()));
@@ -106,6 +116,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
         trainer: None,
         puzzles: None,
         games: None,
+        coach: None,
         screen: Screen::Game,
         shown: Cell::new((Screen::Game, 0)),
         squares: Rc::new(VecModel::default()),
@@ -121,6 +132,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     learn::connect(&ui, &state);
     puzzles::connect(&ui, &state);
     games::connect(&ui, &state);
+    coach::connect(&ui, &state);
     ui.on_new_game(action(&ui, &state, Controller::new_game));
     ui.on_undo(action(&ui, &state, Controller::undo));
     ui.on_flip(action(&ui, &state, Controller::flip));
@@ -161,6 +173,9 @@ pub fn run() -> Result<(), slint::PlatformError> {
     let (w, s) = (ui.as_weak(), Rc::clone(&state));
     ui.on_vs_ai_toggled(move |on| {
         if let Some(ui) = w.upgrade() {
+            if let Ok(mut st) = s.try_borrow_mut() {
+                st.stop_coach();
+            }
             update(&ui, &s, |ctl| ctl.set_vs_computer(on));
         }
     });
@@ -190,7 +205,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
             ui.set_ai_info(describe_search("Computer played", &info).into());
             st.ai_note_fen = Some(st.ctl.fen());
         }
-        st.sync_ai();
+        st.sync();
         refresh(&ui, &st);
     });
 
@@ -245,7 +260,7 @@ fn update(ui: &MainWindow, state: &Shared, f: impl FnOnce(&mut Controller)) {
         return; // re-entrant callback: ignore rather than panic
     };
     f(&mut st.ctl);
-    st.sync_ai();
+    st.sync();
     let fen = st.ctl.fen();
     if st.pending.is_none() && st.ai_note_fen.as_ref() != Some(&fen) {
         // The position changed since the computer's last move: its info is stale.
@@ -298,6 +313,8 @@ fn refresh(ui: &MainWindow, st: &State) {
     if let Some(g) = review {
         games::show(ui, g);
     }
+    coach::show(ui, st);
+    ui.set_opening(st.ctl.opening().unwrap_or_default().into());
     ui.set_status(st.ctl.status().into());
     ui.set_promoting(match st.screen {
         Screen::Game => st.ctl.promotion_pending(),

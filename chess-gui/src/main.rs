@@ -5,6 +5,7 @@
 
 mod ai_worker;
 mod bridge;
+mod coach;
 mod controller;
 mod games;
 mod line_log;

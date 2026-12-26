@@ -3,7 +3,7 @@
 use super::explain::san;
 use chess_core::book::{Opening, Step};
 use chess_core::pgn::Replay;
-use chess_core::{Color, Move};
+use chess_core::{Color, Move, Position};
 use std::collections::HashMap;
 
 /// Where the game and the book part.
@@ -21,14 +21,15 @@ pub struct Departure {
     pub short: String,
 }
 
-/// Compares the game with every opening taught for `player`'s side. Positions are
-/// compared, not moves, so the same position in another move order counts.
-pub fn find(book: &[Opening], game: &Replay, player: Color) -> Option<Departure> {
-    // Position -> the openings that reach it, with the book's next move.
-    let mut known: HashMap<u64, Vec<(&Opening, Option<&Step>)>> = HashMap::new();
+/// Position -> the openings that reach it, with the book's next move.
+type Known<'a> = HashMap<u64, Vec<(&'a Opening, Option<&'a Step>)>>;
+
+/// Every position in the openings taught for `player`'s side.
+fn known_positions(book: &[Opening], player: Color) -> Option<Known<'_>> {
+    let mut known = Known::new();
     for opening in book.iter().filter(|o| o.side == player) {
         for line in &opening.lines {
-            let mut position = chess_core::Position::startpos();
+            let mut position = Position::startpos();
             for step in line.steps.iter().map(Some).chain([None]) {
                 let key = position.repetition_key();
                 known.entry(key).or_default().push((opening, step));
@@ -39,6 +40,26 @@ pub fn find(book: &[Opening], game: &Replay, player: Color) -> Option<Departure>
             }
         }
     }
+    Some(known)
+}
+
+/// The moves the book teaches the side to move in `position`.
+pub fn taught<'a>(book: &'a [Opening], position: &Position) -> Vec<&'a Step> {
+    let known = known_positions(book, position.side_to_move());
+    let here = known.and_then(|mut k| k.remove(&position.repetition_key()));
+    let mut steps: Vec<&Step> = Vec::new();
+    for step in here.into_iter().flatten().filter_map(|(_, step)| step) {
+        if !steps.iter().any(|s| s.mv == step.mv) {
+            steps.push(step);
+        }
+    }
+    steps
+}
+
+/// Compares the game with every opening taught for `player`'s side. Positions are
+/// compared, not moves, so the same position in another move order counts.
+pub fn find(book: &[Opening], game: &Replay, player: Color) -> Option<Departure> {
+    let known = known_positions(book, player)?;
     let (plies, here) = game
         .positions
         .iter()

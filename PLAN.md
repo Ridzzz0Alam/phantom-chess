@@ -67,9 +67,36 @@ Rules for the book (enforced by `chess-core/tests/book.rs`):
 - [x] [Claude] Find blunders with the engine on a worker thread (`AiWorker`, a second one) and turn them into puzzles.
   The built-in engine is good enough at depth 5 (81% of known mistakes found, 0.5% false alarms); no Stockfish needed.
 
-### Phase 5 — Endgames and progress
-- [ ] [Claude] Drills against the engine: K+Q v K, K+R v K, king and pawn endings.
-- [ ] [Light] Progress page: openings learned, puzzle rating over time.
+Phases 5 to 9 bring the useful parts of chess.com's Diamond membership, in the order that helps a 600 player most.
+Not possible: chess.com's own videos, lessons, bots and artwork (copyright), and anything that needs other players.
+
+### Phase 5 — Play with a coach ✅
+- [x] [Claude] "Coach" opponent on the Play screen: checks every move before the computer answers, warns about
+  mistakes in simple words without giving the better move away, and offers "Take it back" / "Play it anyway".
+- [x] [Claude] Hints in two steps: the piece, then the move. Book moves are praised with their explanation.
+- [x] [Claude] Name of the opening above the move list (3,865 names from Lichess).
+
+**Done when:** hanging a piece against the coach always brings a warning before the piece is taken.
+
+### Phase 6 — Endgame drills
+- [ ] [Claude] Drills against the engine: K+Q v K, K+R v K, king and pawn endings. Each has a goal (win, or hold the
+  draw), short instructions and a result that is saved; the coach's stalemate warning already works.
+- [ ] [Claude] Endgame puzzles: the `endgame`, `pawnEndgame`, `rookEndgame` themes of the Lichess puzzle database.
+
+### Phase 7 — Puzzle Rush
+- [ ] [Claude] Solve as many puzzles as possible in 3 or 5 minutes; they get harder; three misses end the run.
+- [ ] [Light] Save the best score per mode; missed puzzles join the normal reviews.
+
+### Phase 8 — Full review and statistics
+- [ ] [Claude] Comment on every move in Games, not only on mistakes, with labels (best, good, mistake, blunder…).
+- [ ] [Claude] Accuracy score, with Lichess's published formula (section 4).
+- [ ] [Claude] Optional: use Stockfish as a separate program if the owner has installed it. "Brilliant" labels need it.
+- [ ] [Light] Progress page: openings learned, puzzle rating over time, accuracy per game.
+
+### Phase 9 — Fun
+- [ ] [Claude] Bots with their own character and strength (own names and pictures).
+- [ ] [Light] Achievements, board and piece themes, sounds.
+- [ ] [Claude] A few famous master games to play through (see Lichess broadcasts in section 4).
 
 ### Small extras (any time)
 - [ ] [Light] Game-over overlay in the GUI.
@@ -91,7 +118,21 @@ Learn in this order: **Italian Game** → **Black: stop the early queen attack**
 Italian** → **Black: against 1.d4** → then the Scandinavian, Caro-Kann, French and Sicilian as they come up.
 Leave the London and Queen's Gambit until you want to open with 1.d4.
 
-## 4. Progress Log
+## 4. Free resources
+Checked at the source on 2026-12-26. The repository is public, so anything bundled must allow redistribution.
+
+| Resource | Licence | Use |
+|---|---|---|
+| [Lichess opening names](https://github.com/lichess-org/chess-openings) | CC0 | Bundled: `chess-core/data/opening-names.tsv` |
+| [Lichess database](https://database.lichess.org/): puzzles, games, evaluations | CC0 | Puzzles bundled; more themes for phases 6 and 7 |
+| [Lichess broadcasts](https://database.lichess.org/#broadcasts): 1.3 million master games | CC BY-SA 4.0: name the source, keep the licence for the games file | A small set of master games to study in Games |
+| [Lichess accuracy formula](https://lichess.org/page/accuracy) | Published formula | Phase 8: `103.1668 * exp(-0.04354 * (before - after)) - 3.1669`, win chances in percent |
+| [Stockfish](https://stockfishchess.org/download/) | GPL | Phase 8, only as a separate program the owner installs; do not bundle it |
+| [Capablanca, Chess Fundamentals](https://www.gutenberg.org/ebooks/33870) | Public domain in the USA; check other countries | Source for endgame lessons, retold in our own simple words |
+| Lichess sounds | Mixed: several sets AGPL or non-commercial | Do not bundle. Look for CC0 sounds or make our own |
+| Other master games (TWIC, Lumbra's Gigabase) | No clear licence found | Do not bundle; the owner can open any PGN file in Games |
+
+## 5. Progress Log
 <!-- One line per finished task: YYYY-MM-DD | model | phase.task | note -->
 2026-12-26 | claude-opus-5-6 | 1 | Learn mode in the GUI; new modules san.rs, book.rs, trainer.rs, bridge/learn.rs. Frequencies: first 90 MB of the Lichess 2026-10 file, both players < 1000, no bullet. Checked by hand in the real window.
 2026-12-26 | claude-opus-5-6 | extra | 3D board from pre-rendered MIT images (fixed camera, not a rotatable scene). Squares and pieces are separate layers; `slide-cols/rows` in SquareData animate only a newly played move (`State::shown`).
@@ -100,3 +141,4 @@ Leave the London and Queen's Gambit until you want to open with 1.d4.
 2026-12-26 | claude-opus-5-6 | extra | Window rebuilt after chess.com's layout: menu, player rows, one card per screen (play/learn/puzzles.slint, widgets.slint). Learn is now a Slint global. The move list uses SAN.
 2026-12-26 | claude-opus-5-6 | 2 | Saved opening progress and reviews: line_log.rs, trainer/review.rs, ui/learn.slint. Safe file handling moved from puzzle_log.rs to progress_file.rs (shared; puzzles.txt format unchanged). Checked in the real window.
 2026-12-26 | claude-opus-5-6 | 4 | Game review from PGN files: pgn.rs, games.rs + games/, own_puzzles.rs, puzzles/own.rs, bridge/games.rs, ui/games.slint; dependency rfd (file dialog). Depth 5, measured on the puzzle set (slow GUI test). Checked in the real window with sample files, not yet with a real chess.com download.
+2026-12-26 | claude-opus-5-6 | 5 | Coach: coach.rs, bridge/coach.rs, Coaching global in ui/play.slint; opening_names.rs with a CC0 list from Lichess. judge() and warn() are shared with the game review. New phases 5-9 and a table of free resources. Checked in the real window.

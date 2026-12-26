@@ -31,6 +31,20 @@ fn click_selects_then_moves() {
 }
 
 #[test]
+fn the_opening_is_named_unless_the_game_was_loaded() {
+    let mut c = Controller::default();
+    assert_eq!(c.opening(), None);
+    click_move(&mut c, "e2", "e4");
+    click_move(&mut c, "c7", "c5");
+    assert_eq!(c.opening(), Some("Sicilian Defense"));
+    c.undo();
+    assert_eq!(c.opening(), Some("King's Pawn Game"));
+    let mut c = fen_game("4k3/8/8/8/8/8/4P3/4K3 w - - 0 1");
+    click_move(&mut c, "e2", "e4");
+    assert_eq!(c.opening(), None);
+}
+
+#[test]
 fn clicking_selected_piece_again_deselects() {
     let mut c = Controller::default();
     c.click(sq("g1"));

@@ -11,7 +11,7 @@ use chess_core::pgn::Replay;
 use chess_core::{Color, Move, Position};
 
 /// Half-moves the engine looks ahead before the player's move; one less after it.
-const DEPTH: u8 = 5;
+pub const DEPTH: u8 = 5;
 
 /// How bad a mistake is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -116,7 +116,7 @@ impl Analysis {
         match std::mem::replace(&mut self.step, Step::Done) {
             Step::Best(ply) if info.best_move == Some(self.game.moves[ply]) => self.go_to(ply + 1),
             Step::Best(ply) => self.step = Step::Played(ply, info),
-            Step::Played(ply, best) => match self.judge(ply, best, &searched, info) {
+            Step::Played(ply, best) => match judge(ply, best, &searched, info) {
                 Some(mistake) => {
                     let mut left = self.game.positions[ply].legal_moves();
                     left.retain(|&mv| mv != mistake.best && mv != self.game.moves[ply]);
@@ -134,26 +134,6 @@ impl Analysis {
             }
             Step::Done => {}
         }
-    }
-
-    fn judge(
-        &self,
-        ply: usize,
-        best: SearchInfo,
-        searched: &Position,
-        info: SearchInfo,
-    ) -> Option<Mistake> {
-        let (before, after) = (best.score, score_for_mover(searched, info));
-        let verdict = verdict(before, after)?;
-        Some(Mistake {
-            ply,
-            verdict,
-            best: best.best_move?,
-            accepted: Vec::new(),
-            reply: info.best_move,
-            before,
-            after,
-        })
     }
 
     fn try_alternatives(&mut self, mut mistake: Mistake, left: Vec<Move>) {
@@ -185,6 +165,27 @@ impl Analysis {
     }
 }
 
+/// Judges a move from two searches: `best` of the position before it and `info` of
+/// `searched`, the position after it. `None` if it was good enough.
+pub fn judge(
+    ply: usize,
+    best: SearchInfo,
+    searched: &Position,
+    info: SearchInfo,
+) -> Option<Mistake> {
+    let (before, after) = (best.score, score_for_mover(searched, info));
+    let verdict = verdict(before, after)?;
+    Some(Mistake {
+        ply,
+        verdict,
+        best: best.best_move?,
+        accepted: Vec::new(),
+        reply: info.best_move,
+        before,
+        after,
+    })
+}
+
 /// The position after a legal move.
 pub fn after(position: &Position, mv: Move) -> Position {
     let mut next = position.clone();
@@ -201,7 +202,7 @@ pub fn mate_in(score: i32) -> Option<i32> {
 }
 
 /// The score of a searched position for the player who has just moved.
-fn score_for_mover(searched: &Position, info: SearchInfo) -> i32 {
+pub fn score_for_mover(searched: &Position, info: SearchInfo) -> i32 {
     match info.best_move {
         Some(_) => -info.score,
         None if searched.in_check() => MATE - 1,

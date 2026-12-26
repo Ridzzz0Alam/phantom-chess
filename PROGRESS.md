@@ -18,10 +18,12 @@ _Last updated: 2026-12-26 (session 6: Phase 2, opening progress and reviews; Pha
 - **Phase 4 (my own games) is done**: Games screen opens a PGN file, shows where the book ended, explains mistakes,
   and turns them into puzzles (`saves/my-mistakes.txt`, results in `saves/puzzles.txt`).
 - Tried only with hand-written files in chess.com's format so far, not with a real download from chess.com.
+- **Phase 5 (coach) is done**: Play → Coach. Warns before the computer answers, "Take it back" / "Play it anyway",
+  two-step hints, opening names.
 - The GUI follows chess.com's layout: menu (Play / Puzzles / Learn / Games), board with player rows, one card per screen.
   Shared widgets and colours are in `ui/widgets.slint`. Flat board by default, 3D from the menu; always dark.
 - Session 5's work (puzzles, new window) is committed and pushed to `main`. Session 6's work
-  (saved opening progress, then Phase 4) is too.
+  (saved opening progress, Phase 4, Phase 5) is too.
 - The repository is `Ridzzz0Alam/phantom-chess` (public). The old address, `Phantom-Chess-Game-Rust`, now leads to the
   unrelated `codeforces` project: never push chess there.
 
@@ -33,7 +35,9 @@ _Last updated: 2026-12-26 (session 6: Phase 2, opening progress and reviews; Pha
 1. **Owner:** use Learn, "Due today" and the puzzles for a few days, and note
    anything confusing.
 2. **Owner:** open a real PGN download from chess.com in Games; report any game or explanation that looks wrong.
-3. Phase 5: endgame drills against the engine, progress page. Small extras are listed in PLAN.md.
+3. **Owner:** play a few games against the coach; note warnings that come too often, too late or not at all.
+4. Phase 6: endgame drills. Then 7 (Puzzle Rush), 8 (full review, accuracy, statistics), 9 (bots, achievements).
+   The free resources that may be used, with their licences, are in PLAN.md section 4.
 
 ## Session log
 - **2026-11-20**: Phases 1–7 in one session. Engine, FEN, move generation (perft-verified),
@@ -55,7 +59,14 @@ _Last updated: 2026-12-26 (session 6: Phase 2, opening progress and reviews; Pha
 - **2026-12-26 (session 6, second part)**: Phase 4: `pgn.rs` (chess-core), `games.rs` + `games/`, `own_puzzles.rs`,
   `puzzles/own.rs`, `bridge/games.rs`, `ui/games.slint`. New dependency `rfd` (file dialog). Tested in the real window.
 
+- **2026-12-26 (session 6, third part)**: Phase 5: `coach.rs`, `bridge/coach.rs`, `opening_names.rs` (chess-core). PLAN.md
+  has new phases 5 to 9 after comparing with chess.com's Diamond membership. Tested in the real window.
+
 ## Decisions worth remembering
+- The coach uses the same judgement and texts as the game review (`games/analysis.rs`, `games/explain.rs`: `warn` never
+  names the better move, `explain` does). It has its own engine thread and starts thinking during the player's turn.
+- The computer waits while `Coach::holds_computer()`. `State::sync` runs the coach first, then the computer.
+- Coached mistakes are not saved as puzzles yet.
 - Game review never uses the network and never sends or stores player names; fetching games by username needs the
   owner's explicit go-ahead first.
 - The player is the name found in most games of the file (at least two); with a single game the owner picks the side.
