@@ -10,6 +10,7 @@
 pub mod board;
 pub mod book;
 pub mod color;
+pub mod endgame;
 pub mod error;
 pub mod fen;
 pub mod game;

@@ -19,7 +19,7 @@ cat <<'HEAD'
 HEAD
 # Columns: id, fen, moves, rating, deviation, popularity, plays, themes, url, openings
 zstd -dc "$1" | awk -F, '
-  BEGIN { split("hangingPiece mateIn1 fork pin skewer backRankMate mateIn2", wanted, " ") }
+  BEGIN { split("hangingPiece mateIn1 fork pin skewer backRankMate mateIn2 pawnEndgame rookEndgame", wanted, " ") }
   $4 >= 400 && $4 <= 1200 && $5 <= 90 && $6 >= 90 && $7 >= 300 {
     padded = " " $8 " "; themes = ""
     for (i = 1; i in wanted; i++)

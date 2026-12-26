@@ -4,6 +4,7 @@
 
 mod own;
 mod pick;
+mod rush;
 
 use crate::controller::{Controller, SquareView};
 use crate::own_puzzles::{OwnFile, OwnPuzzle};

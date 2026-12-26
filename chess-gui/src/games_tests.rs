@@ -5,19 +5,19 @@ use chess_core::book::openings;
 use chess_core::{ai, puzzle};
 use std::sync::atomic::AtomicBool;
 
-const SCHOLARS_MATE: &str = "[White \"opponent\"]\n[Black \"learner\"]\n[Date \"2026.12.20\"]\n\n\
+pub(super) const SCHOLARS_MATE: &str = "[White \"opponent\"]\n[Black \"learner\"]\n[Date \"2026.12.20\"]\n\n\
      1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0\n";
-const HANGS_QUEEN: &str = "[White \"learner\"]\n[Black \"rival\"]\n[Date \"????.??.??\"]\n\n\
+pub(super) const HANGS_QUEEN: &str = "[White \"learner\"]\n[Black \"rival\"]\n[Date \"????.??.??\"]\n\n\
      1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Nxd4 Nf6 5. Nc3 Bb4 6. Qg4 Nxg4 0-1\n";
 
-fn load(pgn: &str) -> GameReview {
+pub(super) fn load(pgn: &str) -> GameReview {
     let mut g = GameReview::new(openings().unwrap());
     g.show_games(pgn::parse(pgn).unwrap());
     g
 }
 
 /// Runs the engine as the worker thread would.
-fn analyse(g: &mut GameReview) {
+pub(super) fn analyse(g: &mut GameReview) {
     let stop = AtomicBool::new(false);
     while let Some((position, depth)) = g.job() {
         g.answer(ai::search(&position, depth, &stop));

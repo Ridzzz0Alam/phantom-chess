@@ -2,6 +2,8 @@
 // (flat, in the style of chess.com). Both draw the squares first and the pieces on
 // top, so tall or sliding pieces are never cut off by a neighbouring square.
 
+import { Look } from "widgets.slint";
+
 // One board square, already in display order (row 0 = top).
 export struct SquareData {
     index: int,          // chess_core::Square index (0 = a1), sent back on click
@@ -182,7 +184,7 @@ component Square2D inherits Rectangle {
     // The square of the last move and the selected piece turn yellow.
     background: data.check ? (data.light ? #ec7d6a : #d46c51)
         : data.selected || data.last-move ? (data.light ? #f5f682 : #b9ca43)
-        : data.light ? #ebecd0 : #739552;
+        : data.light ? Look.light : Look.dark;
 
     // Coordinates inside the corner squares, in the other square colour.
     Text {
@@ -191,7 +193,7 @@ component Square2D inherits Rectangle {
         text: data.rank-label;
         font-size: root.width * 0.18;
         font-weight: 600;
-        color: data.light ? #739552 : #ebecd0;
+        color: data.light ? Look.dark : Look.light;
     }
     Text {
         x: parent.width - self.width - 3px;
@@ -199,7 +201,7 @@ component Square2D inherits Rectangle {
         text: data.file-label;
         font-size: root.width * 0.18;
         font-weight: 600;
-        color: data.light ? #739552 : #ebecd0;
+        color: data.light ? Look.dark : Look.light;
     }
 
     // Legal destination: dot on an empty square, ring around a capture.

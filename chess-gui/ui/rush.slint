@@ -1,0 +1,82 @@
+// Puzzle Rush's card. Rust fills the RushPlay global and handles its callbacks
+// (bridge/rush.rs).
+
+import { MainButton, PlainButton, Card, CardBody, CardFooter, Coach, Figure, Theme } from "widgets.slint";
+
+export global RushPlay {
+    in property <bool> running;
+    in property <string> clock;
+    in property <int> score;
+    in property <int> strikes;
+    in property <int> best-3;
+    in property <int> best-5;
+    in property <string> message;
+    in property <string> warning;      // problem with the results file, or ""
+    in property <bool> solver-white: true;
+
+    callback open();
+    callback start(int);               // 0: 3 minutes, 1: 5 minutes
+    callback give-up();
+    callback practise();
+}
+
+export component RushPanel inherits Card {
+    title: "Puzzle Rush";
+    icon: @image-url("images/flat/icon-rush.svg");
+
+    CardBody {
+        if RushPlay.warning != "": Text {
+            text: RushPlay.warning;
+            wrap: word-wrap;
+            color: #ff9a6b;
+        }
+        if RushPlay.running: Rectangle {
+            height: 64px;
+            border-radius: 6px;
+            background: RushPlay.solver-white ? #f1efec : #1b1a18;
+            HorizontalLayout {
+                alignment: center;
+                spacing: 10px;
+                Image {
+                    y: 12px;
+                    width: 40px;
+                    height: 40px;
+                    source: RushPlay.solver-white ? @image-url("images/flat/white-king.svg") : @image-url("images/flat/black-king.svg");
+                }
+                Text {
+                    text: RushPlay.solver-white ? "White to move" : "Black to move";
+                    color: RushPlay.solver-white ? #312e2b : #ffffff;
+                    font-size: 20px;
+                    font-weight: 800;
+                    vertical-alignment: center;
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Figure { value: RushPlay.clock; label: "Time left"; }
+            Figure { value: RushPlay.score; label: "Solved"; }
+            Figure { value: RushPlay.strikes + " / 3"; label: "Misses"; }
+        }
+        Coach {
+            picture: @image-url("images/flat/white-knight.svg");
+            message: RushPlay.message;
+            min-bubble-height: 96px;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Figure { value: RushPlay.best-3; label: "Best in 3 minutes"; }
+            Figure { value: RushPlay.best-5; label: "Best in 5 minutes"; }
+        }
+        Rectangle { vertical-stretch: 1; }
+    }
+    CardFooter {
+        if RushPlay.running: PlainButton { height: 52px; text: "Stop"; clicked => { RushPlay.give-up(); } }
+        if !RushPlay.running && RushPlay.strikes > 0: PlainButton { text: "Practise the misses now"; clicked => { RushPlay.practise(); } }
+        if !RushPlay.running: HorizontalLayout {
+            spacing: 8px;
+            MainButton { horizontal-stretch: 1; text: "3 minutes"; clicked => { RushPlay.start(0); } }
+            MainButton { horizontal-stretch: 1; text: "5 minutes"; clicked => { RushPlay.start(1); } }
+        }
+    }
+}

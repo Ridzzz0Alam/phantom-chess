@@ -4,10 +4,12 @@
 //! ```text
 //! phantom-chess puzzles 1
 //! rating 618
+//! day 20813 618                 (rating at the end of a day, counted from 1970)
 //! 00sHx solved
 //! 00sJ9 missed                  (and since learned in reviews)
 //! 00tKq missed 2 1798300000     (waits 2 days, due at this Unix time)
-//! end 3
+//! 00uAb rush 1 1798300000       (missed in Puzzle Rush: reviewed, but not rated)
+//! end 4
 //! ```
 //!
 //! The `end` line counts the puzzles, so a cut-off file is noticed.
@@ -21,6 +23,7 @@ const HEADER: &str = "phantom-chess puzzles 1";
 /// How the ids of puzzles from the player's own games start. They have no rating and
 /// are left out of the totals.
 pub const OWN_PREFIX: &str = "my-";
+const DAY: u64 = 24 * 3600;
 const START_RATING: u32 = 600;
 /// A missed puzzle is dropped from review once it was solved after this wait.
 const LONGEST_WAIT_DAYS: u32 = 8;
@@ -28,8 +31,17 @@ const LONGEST_WAIT_DAYS: u32 = 8;
 /// Result of the first try at a puzzle, and its review if it was missed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Record {
-    solved: bool,
+    first: First,
     review: Option<Review>,
+}
+
+/// How the first try went.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum First {
+    Solved,
+    Missed,
+    /// Missed in Puzzle Rush, which has no influence on the rating or the totals.
+    Rush,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,6 +64,8 @@ impl Review {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PuzzleLog {
     rating: u32,
+    /// Rating at the end of each day with rated puzzles.
+    days: BTreeMap<u64, u32>,
     records: BTreeMap<String, Record>,
 }
 
@@ -59,6 +73,7 @@ impl Default for PuzzleLog {
     fn default() -> PuzzleLog {
         PuzzleLog {
             rating: START_RATING,
+            days: BTreeMap::new(),
             records: BTreeMap::new(),
         }
     }
@@ -70,10 +85,24 @@ impl PuzzleLog {
         self.rating
     }
 
+    /// Days (counted from 1970) with new puzzles, and the rating at their end.
+    pub fn history(&self) -> Vec<(u64, u32)> {
+        self.days
+            .iter()
+            .map(|(&day, &rating)| (day, rating))
+            .collect()
+    }
+
     /// How many puzzles were tried, and how many of them solved at the first try.
     pub fn totals(&self) -> (usize, usize) {
-        let rated = || self.records.iter().filter(|(id, _)| !is_own(id));
-        (rated().count(), rated().filter(|(_, r)| r.solved).count())
+        let rated = || {
+            let all = self.records.iter();
+            all.filter(|(id, r)| !is_own(id) && r.first != First::Rush)
+        };
+        (
+            rated().count(),
+            rated().filter(|(_, r)| r.first == First::Solved).count(),
+        )
     }
 
     /// Whether the puzzle has been tried before.
@@ -92,6 +121,18 @@ impl PuzzleLog {
         Some(self.records.get(id)?.review?.wait_days)
     }
 
+    /// Schedules a puzzle missed in Puzzle Rush for review.
+    pub fn miss_in_rush(&mut self, id: &str, now: u64) {
+        let review = Some(Review::after(1, now));
+        self.records
+            .entry(id.to_string())
+            .and_modify(|r| r.review = review)
+            .or_insert(Record {
+                first: First::Rush,
+                review,
+            });
+    }
+
     /// Notes a result. The first try changes the rating (except for own puzzles); a
     /// later one only the review: solving it when it is due doubles the wait (1, 2, 4,
     /// 8 days), missing resets it. Solving it earlier changes nothing.
@@ -101,10 +142,15 @@ impl PuzzleLog {
             None => {
                 if !is_own(id) {
                     self.rating = self.rating_after(puzzle_rating, solved);
+                    self.days.insert(now / DAY, self.rating);
                 }
-                let review = if solved { None } else { missed };
+                let (first, review) = if solved {
+                    (First::Solved, None)
+                } else {
+                    (First::Missed, missed)
+                };
                 self.records
-                    .insert(id.to_string(), Record { solved, review });
+                    .insert(id.to_string(), Record { first, review });
             }
             Some(record) if solved && record.review.is_some_and(|r| r.due > now) => {}
             Some(record) if solved => {
@@ -135,8 +181,15 @@ impl Progress for PuzzleLog {
 
     fn to_text(&self) -> String {
         let mut text = format!("{HEADER}\nrating {}\n", self.rating);
+        for (day, rating) in &self.days {
+            let _ = writeln!(text, "day {day} {rating}");
+        }
         for (id, record) in &self.records {
-            let result = if record.solved { "solved" } else { "missed" };
+            let result = match record.first {
+                First::Solved => "solved",
+                First::Missed => "missed",
+                First::Rush => "rush",
+            };
             let _ = write!(text, "{id} {result}");
             if let Some(r) = record.review {
                 let _ = write!(text, " {} {}", r.wait_days, r.due);
@@ -158,14 +211,27 @@ impl Progress for PuzzleLog {
             .and_then(|r| r.parse().ok())
             .ok_or(2usize)?;
         let mut records = BTreeMap::new();
+        let mut days = BTreeMap::new();
         for (i, row) in rows.iter().enumerate().skip(2) {
             if let Some(count) = row.strip_prefix("end ") {
                 let complete = count.parse() == Ok(records.len()) && i + 1 == rows.len();
                 return if complete {
-                    Ok(PuzzleLog { rating, records })
+                    Ok(PuzzleLog {
+                        rating,
+                        days,
+                        records,
+                    })
                 } else {
                     Err(i + 1)
                 };
+            }
+            // A result has two or four fields, so this cannot be a puzzle called "day".
+            if let ["day", day, rating] = row.split(' ').collect::<Vec<_>>()[..] {
+                let (Ok(day), Ok(rating)) = (day.parse(), rating.parse()) else {
+                    return Err(i + 1);
+                };
+                days.insert(day, rating);
+                continue;
             }
             let (id, record) = parse_record(row).ok_or(i + 1)?;
             if records.insert(id.to_string(), record).is_some() {
@@ -194,12 +260,13 @@ fn parse_record(row: &str) -> Option<(&str, Record)> {
         }
         _ => return None,
     };
-    let solved = match result {
-        "solved" => true,
-        "missed" => false,
+    let first = match result {
+        "solved" => First::Solved,
+        "missed" => First::Missed,
+        "rush" => First::Rush,
         _ => return None,
     };
-    (!id.is_empty()).then_some((id, Record { solved, review }))
+    (!id.is_empty()).then_some((id, Record { first, review }))
 }
 
 /// A [`PuzzleLog`] together with the file it is kept in.

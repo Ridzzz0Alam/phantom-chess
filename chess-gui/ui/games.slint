@@ -2,16 +2,18 @@
 // (bridge/games.rs).
 
 import { ComboBox } from "std-widgets.slint";
-import { MainButton, PlainButton, Card, CardBody, CardFooter, Coach, MoveTable, MoveRow, Theme } from "widgets.slint";
+import { MainButton, PlainButton, Card, CardBody, CardFooter, Coach, Figure, MoveTable, MoveRow, Theme } from "widgets.slint";
 
 export global Games {
     in property <bool> loaded;         // a game is on the board
+    in property <bool> famous;         // built-in games: nothing to analyse
     in property <[string]> titles;
     in-out property <int> selected;
     in property <[MoveRow]> moves;
     in property <int> current: -1;     // half-move on the board, counted in table cells
     in property <string> message;
     in property <string> summary;
+    in property <string> warning;      // problem with the results file, or ""
     in property <string> white-name;
     in property <string> black-name;
     in property <bool> side-known;
@@ -19,11 +21,14 @@ export global Games {
     in property <bool> at-start;
     in property <bool> at-end;
     in property <int> mistakes;
+    in property <string> accuracy;     // "…" until it is known
+    in property <string> opponent-accuracy;
     in property <bool> analysing;
     in property <string> analysis-progress;
 
     callback open();
     callback open-file();
+    callback open-famous();
     callback game-chosen(int);
     callback side-chosen(bool);
     callback back();
@@ -38,13 +43,14 @@ export component GamesPanel inherits Card {
     icon: @image-url("images/flat/icon-games.svg");
 
     CardBody {
+        if Games.warning != "": Text { text: Games.warning; wrap: word-wrap; color: #ff9a6b; }
         if Games.titles.length > 0: ComboBox {
             model: Games.titles;
             current-index <=> Games.selected;
             selected => { Games.game-chosen(self.current-index); }
         }
         // Only needed at the start; later the room is for the explanation.
-        if Games.loaded && (Games.at-start || !Games.side-known): HorizontalLayout {
+        if Games.loaded && !Games.famous && (Games.at-start || !Games.side-known): HorizontalLayout {
             spacing: 8px;
             Text { text: "I played"; color: Theme.muted; font-size: 13px; font-weight: 700; vertical-alignment: center; }
             PlainButton { text: "White"; chosen: Games.side-known && Games.played-white; clicked => { Games.side-chosen(true); } }
@@ -54,6 +60,11 @@ export component GamesPanel inherits Card {
             picture: @image-url("images/flat/white-knight.svg");
             message: Games.message;
             min-bubble-height: 124px;
+        }
+        if Games.side-known && Games.at-start: HorizontalLayout {
+            spacing: 8px;
+            Figure { value: Games.accuracy; label: "Your accuracy"; }
+            Figure { value: Games.opponent-accuracy; label: "Opponent's"; }
         }
         if Games.summary != "": Text {
             text: Games.summary;
@@ -73,10 +84,12 @@ export component GamesPanel inherits Card {
         if Games.loaded: HorizontalLayout {
             spacing: 8px;
             PlainButton { text: "‹  Back"; enabled: !Games.at-start; clicked => { Games.back(); } }
-            PlainButton { text: "Next  ›"; enabled: !Games.at-end; clicked => { Games.next(); } }
-            PlainButton { text: "Next mistake"; enabled: Games.mistakes > 0; clicked => { Games.next-mistake(); } }
+            if !Games.famous: PlainButton { text: "Next  ›"; enabled: !Games.at-end; clicked => { Games.next(); } }
+            if Games.famous: PlainButton { text: "My games"; clicked => { Games.open-file(); } }
+            if !Games.famous: PlainButton { text: "Next mistake"; enabled: Games.mistakes > 0; clicked => { Games.next-mistake(); } }
         }
-        if Games.loaded: HorizontalLayout {
+        if Games.famous: MainButton { text: "Next move"; enabled: !Games.at-end; clicked => { Games.next(); } }
+        if Games.loaded && !Games.famous: HorizontalLayout {
             spacing: 8px;
             PlainButton { width: 84px; height: 52px; text: "Open file"; clicked => { Games.open-file(); } }
             MainButton {
@@ -89,6 +102,7 @@ export component GamesPanel inherits Card {
                 clicked => { Games.practise(); }
             }
         }
+        if !Games.famous: PlainButton { text: "Famous games"; clicked => { Games.open-famous(); } }
         if !Games.loaded: MainButton { text: "Open PGN file"; clicked => { Games.open-file(); } }
     }
 }

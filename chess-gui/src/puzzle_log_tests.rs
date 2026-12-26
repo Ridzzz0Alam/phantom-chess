@@ -143,3 +143,19 @@ fn solving_a_puzzle_before_it_is_due_changes_nothing() {
     log.record("x", 600, true, NOW + 60);
     assert_eq!(log, before);
 }
+
+#[test]
+fn a_miss_in_puzzle_rush_is_reviewed_but_not_rated() {
+    let mut log = PuzzleLog::default();
+    log.record("solved", 600, true, NOW);
+    let (rating, totals) = (log.rating(), log.totals());
+    log.miss_in_rush("new", NOW);
+    log.miss_in_rush("solved", NOW);
+    assert_eq!((log.rating(), log.totals()), (rating, totals));
+    assert_eq!(log.wait_days("new"), Some(1));
+    assert_eq!(log.wait_days("solved"), Some(1));
+    assert_eq!(PuzzleLog::parse(&log.to_text()), Ok(log.clone()));
+    log.record("new", 600, true, NOW + 24 * 3600);
+    assert_eq!(log.wait_days("new"), Some(2));
+    assert_eq!((log.rating(), log.totals()), (rating, totals));
+}

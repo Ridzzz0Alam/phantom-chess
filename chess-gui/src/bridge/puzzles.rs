@@ -48,19 +48,42 @@ pub(super) fn practise_own(st: &mut State, mistakes: Vec<OwnPuzzle>) {
     }
 }
 
-/// Enters the tactics trainer, loading puzzles and results the first time.
+/// Schedules puzzles missed in Puzzle Rush for review, whatever the screen.
+pub(super) fn add_missed(st: &mut State, ids: &[String]) {
+    load(st);
+    if let Some(trainer) = &mut st.puzzles {
+        trainer.set_now(since_1970().as_secs());
+        trainer.add_missed(ids);
+    }
+}
+
+/// Shows these puzzles, one after the other.
+pub(super) fn practise(st: &mut State, ids: &[String]) {
+    open(st);
+    if let Some(trainer) = &mut st.puzzles {
+        trainer.set_now(since_1970().as_secs());
+        trainer.practise(ids);
+    }
+}
+
+/// Enters the tactics trainer.
 fn open(st: &mut State) {
+    load(st);
+    if st.puzzles.is_some() {
+        st.screen = Screen::Puzzles;
+    }
+}
+
+/// Loads puzzles and results, unless that was done before.
+fn load(st: &mut State) {
     if st.puzzles.is_none() {
         let now = since_1970();
         let seed = now.as_secs() ^ u64::from(now.subsec_nanos()) << 20;
         let path = Path::new(SAVE_DIR).join("puzzles.txt");
         match puzzle::puzzles() {
             Ok(pool) => st.puzzles = PuzzleTrainer::new(pool, path, now.as_secs(), seed),
-            Err(e) => return st.ctl.set_status(e.to_string()),
+            Err(e) => st.ctl.set_status(e.to_string()),
         }
-    }
-    if st.puzzles.is_some() {
-        st.screen = Screen::Puzzles;
     }
 }
 

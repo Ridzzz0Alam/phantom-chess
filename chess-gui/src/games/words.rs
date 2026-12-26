@@ -2,11 +2,15 @@
 
 use super::analysis::{Mistake, Verdict};
 use super::{GameReview, date_of, explain};
+use chess_core::Color;
 use chess_core::pgn::PgnGame;
 
 impl GameReview {
     /// Entries for the list of games, e.g. `"2026.12.20  vs opponent, won"`.
     pub fn titles(&self) -> Vec<String> {
+        if self.famous {
+            return self.famous_titles();
+        }
         self.games.iter().map(|g| self.title(g)).collect()
     }
 
@@ -14,18 +18,12 @@ impl GameReview {
         let date = date_of(game).map_or(String::new(), |d| format!("{d}  "));
         let (white, black) = (game.tag("White"), game.tag("Black"));
         let (white, black) = (white.unwrap_or("White"), black.unwrap_or("Black"));
-        let (opponent, won) = match self.me.as_deref() {
-            Some(me) if me == white => (black, "1-0"),
-            Some(me) if me == black => (white, "0-1"),
+        let (opponent, side) = match self.me.as_deref() {
+            Some(me) if me == white => (black, Color::White),
+            Some(me) if me == black => (white, Color::Black),
             _ => return format!("{date}{white} - {black}, {}", game.result),
         };
-        let result = match game.result.as_str() {
-            "*" => "unfinished",
-            "1/2-1/2" => "draw",
-            result if result == won => "won",
-            _ => "lost",
-        };
-        format!("{date}vs {opponent}, {result}")
+        format!("{date}vs {opponent}, {}", outcome(&game.result, side))
     }
 
     /// One line such as `"Left the book: 4. d4 · 2 blunders · 1 mistake"`.
@@ -57,6 +55,9 @@ impl GameReview {
         let Some(game) = &self.game else {
             return String::new();
         };
+        if self.famous {
+            return self.famous_message();
+        }
         if self.side.is_none() {
             return "Which side did you play? Choose it below the list, and I will look for \
                     your mistakes."
@@ -80,22 +81,16 @@ impl GameReview {
             }),
             Some(d) if last < d.plies => {
                 let whole_game = d.at.is_empty() && self.ply == d.plies;
-                parts.push(if whole_game {
-                    d.text.clone()
-                } else {
-                    format!("{played} is in your opening book.")
-                });
+                if whole_game {
+                    parts.push(d.text.clone());
+                }
             }
             _ => {}
         }
         if parts.is_empty() {
-            let who = if Some(position.side_to_move()) == self.side {
-                "You"
-            } else {
-                "Your opponent"
-            };
-            parts.push(format!("{who} played {played}."));
+            parts.extend(self.comment(last));
         }
+        parts.extend(self.balance(last));
         parts.join("\n")
     }
 
@@ -119,6 +114,16 @@ impl GameReview {
                 }
             ),
         }
+    }
+}
+
+/// How a game with this result ended for `side`.
+pub(super) fn outcome(result: &str, side: Color) -> &'static str {
+    match (result, side) {
+        ("*", _) => "unfinished",
+        ("1/2-1/2", _) => "draw",
+        ("1-0", Color::White) | ("0-1", Color::Black) => "won",
+        _ => "lost",
     }
 }
 

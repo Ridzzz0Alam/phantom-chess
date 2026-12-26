@@ -1,12 +1,15 @@
 //! Game review's half of the bridge: the file dialog, the engine thread that looks
 //! for mistakes, and view updates for [`GameReview`].
 
-use super::{Games, MainWindow, Screen, Shared, State, move_row, puzzles, refresh, string_model};
+use super::{Games, MainWindow, Screen, Shared, State, move_row, puzzles, refresh};
+use super::{since_1970, string_model};
 use crate::ai_worker::{AiWorker, RequestId};
+use crate::game_log::GameFile;
 use crate::games::GameReview;
+use crate::save::SAVE_DIR;
 use chess_core::{Color, book};
 use slint::{ComponentHandle, ModelRc, VecModel};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 /// The review together with its engine. It has a thread of its own, so a game
@@ -16,6 +19,10 @@ pub(super) struct Desk {
     worker: AiWorker,
     /// The search whose result we wait for, and the game it belongs to.
     pending: Option<(RequestId, (usize, Option<Color>))>,
+    /// Accuracy of all games reviewed so far.
+    log: GameFile,
+    /// A problem with that file, or empty.
+    warning: String,
 }
 
 impl Desk {
@@ -31,6 +38,18 @@ impl Desk {
             .map(|(position, depth)| (self.worker.start(position, depth), key));
         if self.pending.is_none() {
             self.worker.stop();
+        }
+    }
+
+    /// Saves the accuracy of the game once it is known.
+    fn save_accuracy(&mut self) {
+        if let Some((id, record)) = self.review.record(since_1970().as_secs())
+            && self.log.log.record(id, record)
+        {
+            self.warning = match self.log.save() {
+                Ok(()) => String::new(),
+                Err(e) => format!("The accuracy could not be saved: {e}."),
+            };
         }
     }
 
@@ -79,6 +98,7 @@ pub(super) fn connect(ui: &MainWindow, state: &Shared) {
         });
     });
 
+    panel.on_open_famous(action(ui, state, GameReview::open_famous));
     panel.on_back(action(ui, state, GameReview::back));
     panel.on_next(action(ui, state, GameReview::next));
     panel.on_next_mistake(action(ui, state, GameReview::next_mistake));
@@ -109,14 +129,17 @@ pub(super) fn connect(ui: &MainWindow, state: &Shared) {
             return;
         };
         let Some(desk) = &mut st.games else { return };
-        let known = desk.review.mistakes().len();
+        let known = desk.review.cells();
         let wanted = desk.collect();
         desk.keep_searching();
+        desk.save_accuracy();
+        ui.global::<Games>()
+            .set_warning(desk.warning.as_str().into());
         // Only what can have changed: redrawing the board would cut off a sliding piece,
         // and refilling the list of games would disturb the open drop-down.
         if wanted {
             show_findings(&ui, &desk.review);
-            if desk.review.mistakes().len() != known {
+            if desk.review.cells() != known {
                 show_moves(&ui, &desk.review);
             }
         }
@@ -135,10 +158,16 @@ fn open(ui: &MainWindow, st: &mut State) {
             // Runs on the engine thread: only schedule work on the GUI thread.
             let _ = weak.upgrade_in_event_loop(|ui| ui.invoke_review_finished());
         });
+        let path = Path::new(SAVE_DIR).join("games.txt");
+        let (log, warning) = GameFile::open(path, since_1970().as_secs());
+        let warning = warning.unwrap_or_default();
+        ui.global::<Games>().set_warning(warning.as_str().into());
         st.games = Some(Desk {
             review: GameReview::new(openings),
             worker,
             pending: None,
+            log,
+            warning,
         });
     }
     st.screen = Screen::Games;
@@ -191,6 +220,7 @@ pub(super) fn show(ui: &MainWindow, g: &GameReview) {
     panel.set_titles(string_model(g.titles()));
     panel.set_selected(number(g.selected()));
     show_moves(ui, g);
+    panel.set_famous(g.famous());
     panel.set_loaded(g.has_game());
     panel.set_white_name(g.name(Color::White).into());
     panel.set_black_name(g.name(Color::Black).into());
@@ -211,7 +241,12 @@ fn show_moves(ui: &MainWindow, g: &GameReview) {
         .enumerate()
         .map(|(i, pair)| {
             let mark = |cell: Option<&String>| {
-                cell.map_or(0, |c| number(c.chars().filter(|&c| c == '?').count()))
+                cell.map_or(0, |c| match () {
+                    () if c.ends_with("??") => 2,
+                    () if c.ends_with('?') => 1,
+                    () if c.ends_with("?!") => 3,
+                    () => 0,
+                })
             };
             let mut row = move_row(&format!("{}. {}", i + 1, pair.join("  ")));
             row.white_mistake = mark(pair.first());
@@ -228,6 +263,10 @@ fn show_findings(ui: &MainWindow, g: &GameReview) {
     let panel = ui.global::<Games>();
     panel.set_message(g.message().into());
     panel.set_summary(g.summary().into());
+    let percent = |a: Option<f64>| a.map_or_else(|| "…".into(), |a| format!("{a:.1}").into());
+    let (mine, theirs) = g.accuracy();
+    panel.set_accuracy(percent(mine));
+    panel.set_opponent_accuracy(percent(theirs));
     panel.set_mistakes(number(g.mistakes().len()));
     let progress = g.analysing();
     panel.set_analysing(progress.is_some());

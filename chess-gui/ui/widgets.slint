@@ -12,6 +12,19 @@ export global Theme {
     out property <color> muted: #b0aeac;
 }
 
+// The player's choices. Rust applies and saves them (bridge/settings.rs).
+export global Look {
+    in property <int> board;           // colours of the flat board
+    in property <bool> sound: true;
+    out property <color> light: [#ebecd0, #efdcc0, #e3e9f0, #e4e4e4][self.board];
+    out property <color> dark: [#739552, #b08a62, #6f93b8, #8f9399][self.board];
+    out property <string> board-name: ["Green", "Wood", "Blue", "Grey"][self.board];
+
+    callback next-board();
+    callback toggle-3d();
+    callback toggle-sound();
+}
+
 component Pressable inherits Rectangle {
     in property <string> text;
     in property <bool> enabled: true;
@@ -187,11 +200,26 @@ export component Coach inherits HorizontalLayout {
     }
 }
 
+// A number with its name below.
+export component Figure inherits Rectangle {
+    in property <string> value;
+    in property <string> label;
+    horizontal-stretch: 1;
+    height: 58px;
+    border-radius: 6px;
+    background: #2f2d2a;
+    VerticalLayout {
+        alignment: center;
+        Text { text: root.value; color: Theme.text; font-size: 20px; font-weight: 800; horizontal-alignment: center; }
+        Text { text: root.label; color: Theme.muted; font-size: 12px; horizontal-alignment: center; }
+    }
+}
+
 export struct MoveRow {
     number: string,
     white: string,
     black: string,
-    // 0 = fine, 1 = mistake, 2 = blunder
+    // 0 = fine, 1 = mistake, 2 = blunder, 3 = inaccuracy
     white-mistake: int,
     black-mistake: int,
 }
@@ -210,8 +238,8 @@ component MoveCell inherits Rectangle {
     Text {
         x: 6px;
         text: root.text;
-        // Mistakes stand out: "?" orange, "??" red.
-        color: root.mistake == 2 ? #fa6a5b : root.mistake == 1 ? #ffa459 : #dedddc;
+        // Mistakes stand out: "?!" yellow, "?" orange, "??" red.
+        color: root.mistake == 2 ? #fa6a5b : root.mistake == 1 ? #ffa459 : root.mistake == 3 ? #f2cf6b : #dedddc;
         font-size: 14px;
         font-weight: 700;
     }

@@ -2,7 +2,7 @@
 // callbacks (bridge/puzzles.rs).
 
 import { ComboBox } from "std-widgets.slint";
-import { MainButton, PlainButton, Card, CardBody, CardFooter, Coach, MoveTable, MoveRow, Theme } from "widgets.slint";
+import { MainButton, PlainButton, Card, CardBody, CardFooter, Coach, Figure, MoveTable, MoveRow, Theme } from "widgets.slint";
 
 export global Puzzles {
     in property <[string]> filters;
@@ -26,20 +26,6 @@ export global Puzzles {
     callback back();
     callback forward();
     callback next();
-}
-
-component Figure inherits Rectangle {
-    in property <string> value;
-    in property <string> label;
-    horizontal-stretch: 1;
-    height: 58px;
-    border-radius: 6px;
-    background: #2f2d2a;
-    VerticalLayout {
-        alignment: center;
-        Text { text: root.value; color: Theme.text; font-size: 20px; font-weight: 800; horizontal-alignment: center; }
-        Text { text: root.label; color: Theme.muted; font-size: 12px; horizontal-alignment: center; }
-    }
 }
 
 export component PuzzlePanel inherits Card {

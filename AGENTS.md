@@ -65,6 +65,12 @@ Before saying a task is done, **all four must pass**: build, test, clippy, fmt.
 | Safe saving of progress files (shared) | `chess-gui/src/progress_file.rs` |
 | PGN reader | `chess-core/src/pgn.rs` |
 | Coach for games against the computer; engine and buttons | `chess-gui/src/coach.rs`; `chess-gui/src/bridge/coach.rs` |
+| Endgame table (K+Q/R/P v K); drills, their positions, results | `chess-core/src/endgame.rs`; `chess-gui/src/drills.rs`, `chess-gui/src/drills/*.rs`, `chess-gui/src/drill_log.rs` |
+| Puzzle Rush; best scores | `chess-gui/src/rush.rs`; `chess-gui/src/rush_log.rs` |
+| Move labels, comments, accuracy; famous games | `chess-gui/src/games/rating.rs`; `chess-gui/src/games/famous.rs`, `chess-gui/data/famous-games.pgn` |
+| Progress page, achievements; accuracy per game | `chess-gui/src/overview.rs`, `chess-gui/ui/stats.slint`; `chess-gui/src/game_log.rs` |
+| Bots; sounds; settings | `chess-gui/src/{bots,sounds,settings}.rs` |
+| Copying state into the window | `chess-gui/src/bridge/view.rs` |
 | Opening names (CC0 list) | `chess-core/src/opening_names.rs`, `chess-core/data/opening-names.tsv` |
 | Game review: state, engine jobs, explanations, book departure | `chess-gui/src/games.rs`, `chess-gui/src/games/*.rs`, `chess-gui/src/bridge/games.rs` |
 | Puzzles from own games: file; trainer part | `chess-gui/src/own_puzzles.rs`; `chess-gui/src/puzzles/own.rs` |

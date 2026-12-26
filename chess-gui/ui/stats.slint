@@ -1,0 +1,174 @@
+// The progress page. Rust fills the Stats global when the page is opened
+// (bridge/overview.rs).
+
+import { Figure, Theme } from "widgets.slint";
+
+export struct StatTile { value: string, label: string }
+
+// Positions go from 0 (left, top) to 1.
+export struct ChartPoint { x: float, y: float, text: string }
+
+export struct ChartData {
+    points: [ChartPoint],
+    ticks: [ChartPoint],
+    latest: string,
+    from: string,
+    to: string,
+}
+
+export struct Goal { title: string, task: string, done: int, goal: int, reached: bool }
+
+export global Stats {
+    in property <[StatTile]> tiles;
+    in property <ChartData> rating;
+    in property <ChartData> accuracy;
+    in property <[Goal]> goals;
+    in property <string> warning;      // problems with results files, or ""
+
+    callback open();
+}
+
+component LineChart inherits Rectangle {
+    in property <string> title;
+    in property <string> when-empty;
+    in property <ChartData> data;
+    property <int> hovered: -1;
+    horizontal-stretch: 1;
+    height: 212px;
+    border-radius: 6px;
+    background: Theme.card;
+
+    Text { x: 14px; y: 10px; text: root.title; color: Theme.text; font-size: 14px; font-weight: 700; }
+    if root.data.points.length == 0: Text {
+        x: 14px;
+        y: 40px;
+        width: parent.width - 28px;
+        text: root.when-empty;
+        color: Theme.muted;
+        wrap: word-wrap;
+    }
+    if root.data.points.length > 0: Rectangle {
+        x: 50px;
+        y: 46px;
+        width: parent.width - 108px;
+        height: 128px;
+        plot := Rectangle {
+            for tick in root.data.ticks: Rectangle {
+                y: tick.y * plot.height;
+                height: 1px;
+                background: #3c3a37;
+                Text { x: -8px - self.width; text: tick.text; color: Theme.muted; font-size: 11px; }
+            }
+            // One path per stretch, in pixels: a path is not stretched to its element.
+            for point[i] in root.data.points: Path {
+                property <ChartPoint> before: root.data.points[max(0, i - 1)];
+                width: plot.width;
+                height: plot.height;
+                viewbox-width: plot.width / 1px;
+                viewbox-height: plot.height / 1px;
+                stroke: #5d9948;
+                stroke-width: 2px;
+                MoveTo { x: before.x * plot.width / 1px; y: before.y * plot.height / 1px; }
+                LineTo { x: point.x * plot.width / 1px; y: point.y * plot.height / 1px; }
+            }
+            for point[i] in root.data.points: Rectangle {
+                property <length> strip: plot.width / root.data.points.length;
+                property <bool> last: i == root.data.points.length - 1;
+                x: i * self.strip;
+                width: self.strip;
+                Rectangle {
+                    x: (parent.width - self.width) / 2;
+                    y: point.y * parent.height - self.height / 2;
+                    width: 12px;
+                    height: 12px;
+                    border-radius: 6px;
+                    visible: parent.last || touch.has-hover || root.data.points.length < 13;
+                    background: Theme.card;
+                    Rectangle { width: 8px; height: 8px; border-radius: 4px; background: #5d9948; }
+                }
+                touch := TouchArea {
+                    changed has-hover => {
+                        if self.has-hover { root.hovered = i; } else if root.hovered == i { root.hovered = -1; }
+                    }
+                }
+            }
+            // Drawn after the points, so it is on top of them.
+            if root.hovered >= 0: Rectangle {
+                property <ChartPoint> point: root.data.points[root.hovered];
+                x: clamp(self.point.x * plot.width - self.width / 2, -40px, plot.width - self.width + 50px);
+                y: self.point.y * plot.height - self.height - 10px;
+                width: about.preferred-width + 16px;
+                height: 24px;
+                border-radius: 4px;
+                background: #ffffff;
+                about := Text { text: parent.point.text; color: #312e2b; font-size: 12px; font-weight: 600; }
+            }
+        }
+        // The latest value, at the end of the line.
+        Text {
+            x: parent.width + 2px;
+            y: root.data.points[root.data.points.length - 1].y * parent.height - self.height / 2;
+            text: root.data.latest;
+            color: Theme.text;
+            font-size: 13px;
+            font-weight: 700;
+        }
+        Text { y: parent.height + 10px; x: 0; text: root.data.from; color: Theme.muted; font-size: 11px; }
+        Text { y: parent.height + 10px; x: parent.width - self.width; text: root.data.to; color: Theme.muted; font-size: 11px; }
+    }
+}
+
+component GoalCard inherits Rectangle {
+    in property <Goal> goal;
+    horizontal-stretch: 1;
+    height: 66px;
+    border-radius: 6px;
+    background: root.goal.reached ? #33402a : Theme.card;
+    Text { x: 12px; y: 8px; text: (root.goal.reached ? "✓  " : "") + root.goal.title; color: Theme.text; font-size: 13px; font-weight: 700; }
+    Text { x: 12px; y: 27px; width: parent.width - 24px; text: root.goal.task; color: Theme.muted; font-size: 12px; overflow: elide; }
+    Text { x: parent.width - self.width - 12px; y: 8px; text: root.goal.done + " / " + root.goal.goal; color: Theme.muted; font-size: 12px; }
+    Rectangle {
+        x: 12px;
+        y: 50px;
+        width: parent.width - 24px;
+        height: 5px;
+        border-radius: 2.5px;
+        background: Theme.raised;
+        Rectangle {
+            x: 0;
+            width: parent.width * min(1, root.goal.done / max(1, root.goal.goal));
+            border-radius: 2.5px;
+            background: #5d9948;
+        }
+    }
+}
+
+export component StatsPage inherits VerticalLayout {
+    padding: 12px;
+    spacing: 10px;
+    Text { text: "Your progress"; color: Theme.text; font-size: 22px; font-weight: 800; }
+    if Stats.warning != "": Text { text: Stats.warning; wrap: word-wrap; color: #ff9a6b; }
+    HorizontalLayout {
+        spacing: 8px;
+        for tile in Stats.tiles: Figure { value: tile.value; label: tile.label; }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        LineChart {
+            title: "Puzzle rating, for each day you solved new ones";
+            when-empty: "Solve a few puzzles, and your rating appears here.";
+            data: Stats.rating;
+        }
+        LineChart {
+            title: "Accuracy of your games";
+            when-empty: "Open one of your games under Games. Once every move is checked, its accuracy appears here.";
+            data: Stats.accuracy;
+        }
+    }
+    Text { text: "Achievements"; color: Theme.text; font-size: 16px; font-weight: 800; }
+    for row in [0, 1, 2]: HorizontalLayout {
+        spacing: 8px;
+        for col in [0, 1, 2, 3]: GoalCard { goal: Stats.goals[4 * row + col]; }
+    }
+    Rectangle { vertical-stretch: 1; }
+}

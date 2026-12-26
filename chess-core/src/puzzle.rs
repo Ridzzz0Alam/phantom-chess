@@ -25,11 +25,15 @@ pub enum Theme {
     MateIn2,
     /// Checkmate along the back rank.
     BackRankMate,
+    /// Only kings and pawns are left.
+    PawnEndgame,
+    /// Only kings, rooks and pawns are left.
+    RookEndgame,
 }
 
 impl Theme {
     /// Every theme, in teaching order.
-    pub const ALL: [Theme; 7] = [
+    pub const ALL: [Theme; 9] = [
         Theme::HangingPiece,
         Theme::MateIn1,
         Theme::Fork,
@@ -37,6 +41,8 @@ impl Theme {
         Theme::Skewer,
         Theme::BackRankMate,
         Theme::MateIn2,
+        Theme::PawnEndgame,
+        Theme::RookEndgame,
     ];
 
     /// Name used in the data file (the Lichess theme key).
@@ -50,6 +56,8 @@ impl Theme {
             Theme::MateIn1 => "mateIn1",
             Theme::MateIn2 => "mateIn2",
             Theme::BackRankMate => "backRankMate",
+            Theme::PawnEndgame => "pawnEndgame",
+            Theme::RookEndgame => "rookEndgame",
         }
     }
 
@@ -66,6 +74,12 @@ impl Theme {
             Theme::BackRankMate => {
                 "the king is trapped behind its own pawns, so a rook or queen on its last row mates"
             }
+            Theme::PawnEndgame => {
+                "only kings and pawns are left: use your king, and get a pawn to the last row"
+            }
+            Theme::RookEndgame => {
+                "only rooks, kings and pawns are left: look for checks and unprotected pieces"
+            }
         }
     }
 }
@@ -80,6 +94,8 @@ impl fmt::Display for Theme {
             Theme::MateIn1 => "Mate in 1",
             Theme::MateIn2 => "Mate in 2",
             Theme::BackRankMate => "Back-rank mate",
+            Theme::PawnEndgame => "Pawn endgame",
+            Theme::RookEndgame => "Rook endgame",
         })
     }
 }

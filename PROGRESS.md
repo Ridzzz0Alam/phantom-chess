@@ -5,13 +5,13 @@
 > right now* and *what to do next*. Update the "Current state" and "Next steps" sections at the end
 > of every session.
 
-_Last updated: 2026-12-26 (session 6: Phase 2, opening progress and reviews; Phase 4, review of own games)_
+_Last updated: 2026-12-26 (session 7: Phases 6 to 9)_
 
 ## Current state
 - **The university project is finished and graded.** The project is now the owner's personal chess trainer;
   the roadmap is the new PLAN.md. The idea of replacing chess with a space shooter (PLAN2.md) is dropped.
 - **Phase 1 (Learn openings) is done** in the GUI: 13 openings, 51 lines, study and practice modes.
-- **Phase 3 (puzzles) is done**: 3,616 puzzles rated 400–1200, own puzzle rating, hints, solutions, theme filter; missed
+- **Phase 3 (puzzles) is done**: 4,579 puzzles rated 400–1200, own puzzle rating, hints, solutions, theme filter; missed
   puzzles come back after 1, 2, 4, 8 days. Results are in `saves/puzzles.txt` (relative to the start folder).
 - **Phase 2 (remember openings) is done**: results per line in `saves/training.txt`, reviews after 1, 2, 4… 64 days,
   "Due today" button, lines learned per opening. Both trainers save through `progress_file.rs`.
@@ -20,7 +20,12 @@ _Last updated: 2026-12-26 (session 6: Phase 2, opening progress and reviews; Pha
 - Tried only with hand-written files in chess.com's format so far, not with a real download from chess.com.
 - **Phase 5 (coach) is done**: Play → Coach. Warns before the computer answers, "Take it back" / "Play it anyway",
   two-step hints, opening names.
-- The GUI follows chess.com's layout: menu (Play / Puzzles / Learn / Games), board with player rows, one card per screen.
+- **Phases 6 to 9 are done** (committed and pushed to `main`): Endgames (7 drills against perfect play), Rush,
+  full game review with accuracy, Progress page, six bots, board colours, sounds, famous games.
+  Left out: Stockfish support (optional) and other piece sets.
+- New files in `saves/`: `endgames.txt`, `rush.txt`, `games.txt`, `settings.txt`. An older version of the app cannot read a
+  `puzzles.txt` written by this one (new `day` and `rush` rows); it would move it aside.
+- The GUI follows chess.com's layout: menu (Play / Puzzles / Rush / Learn / Endgames / Games / Progress), board with player rows, one card per screen.
   Shared widgets and colours are in `ui/widgets.slint`. Flat board by default, 3D from the menu; always dark.
 - Session 5's work (puzzles, new window) is committed and pushed to `main`. Session 6's work
   (saved opening progress, Phase 4, Phase 5) is too.
@@ -28,7 +33,7 @@ _Last updated: 2026-12-26 (session 6: Phase 2, opening progress and reviews; Pha
   unrelated `codeforces` project: never push chess there.
 
 ### How to run
-- `cargo run --release -p chess-gui`, then choose Play, Puzzles, Learn or Games in the menu.
+- `cargo run --release -p chess-gui`, then choose a screen in the menu.
 - `cargo run -p chess-tui` for the terminal version (no Learn mode there yet). Press `?` for keys.
 
 ## Next steps
@@ -36,8 +41,10 @@ _Last updated: 2026-12-26 (session 6: Phase 2, opening progress and reviews; Pha
    anything confusing.
 2. **Owner:** open a real PGN download from chess.com in Games; report any game or explanation that looks wrong.
 3. **Owner:** play a few games against the coach; note warnings that come too often, too late or not at all.
-4. Phase 6: endgame drills. Then 7 (Puzzle Rush), 8 (full review, accuracy, statistics), 9 (bots, achievements).
-   The free resources that may be used, with their licences, are in PLAN.md section 4.
+4. **Not tried in the real window yet:** solving puzzles in a Rush and "Practise the misses", and playing the rook, escort,
+   opposition and corner drills to the end. Unit tests cover them.
+5. **Owner:** listen to the sounds (nobody has yet), and say which bot feels right.
+6. Left in PLAN.md: optional Stockfish support, other piece sets, more openings, a game-over overlay.
 
 ## Session log
 - **2026-11-20**: Phases 1–7 in one session. Engine, FEN, move generation (perft-verified),
@@ -61,8 +68,16 @@ _Last updated: 2026-12-26 (session 6: Phase 2, opening progress and reviews; Pha
 
 - **2026-12-26 (session 6, third part)**: Phase 5: `coach.rs`, `bridge/coach.rs`, `opening_names.rs` (chess-core). PLAN.md
   has new phases 5 to 9 after comparing with chess.com's Diamond membership. Tested in the real window.
+- **2026-12-26 (session 7)**: Phase 5 committed. Phases 6 to 9 built. New dependency `rodio` (sound; on Linux it needs the
+  ALSA development package to build).
 
 ## Decisions worth remembering
+- Endgame drills use the exact table, never the search. The player always has White. A draw by repetition in a drill that
+  should be won is not saved as a run.
+- Pip and Nell may allow mate in one: they look too short a way ahead to see it, and beginners should be able to win.
+- Accuracy is a plain average of the per-move formula (Lichess weights its game accuracy differently), without book and
+  forced moves. Famous games are never analysed or logged.
+- The progress page reads the results files each time it is opened; achievements are calculated, not stored.
 - The coach uses the same judgement and texts as the game review (`games/analysis.rs`, `games/explain.rs`: `warn` never
   names the better move, `explain` does). It has its own engine thread and starts thinking during the player's turn.
 - The computer waits while `Coach::holds_computer()`. `State::sync` runs the coach first, then the computer.

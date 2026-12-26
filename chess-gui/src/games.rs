@@ -4,10 +4,13 @@
 
 pub mod analysis;
 pub mod explain;
+mod famous;
 pub mod left_book;
+mod rating;
 mod words;
 
 use crate::controller::{Controller, SquareView};
+use crate::game_log::{GameRecord, game_id};
 use crate::own_puzzles::OwnPuzzle;
 use analysis::{Analysis, Mistake};
 use chess_core::ai::SearchInfo;
@@ -18,7 +21,7 @@ use left_book::Departure;
 use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
-use words::{headline, mark};
+use words::headline;
 
 const HOW_TO: &str = "Learn from your own games! On chess.com, open a finished game, choose Share, then \
      PGN, and download it. Or select several games in your game history and download \
@@ -29,6 +32,8 @@ const HOW_TO: &str = "Learn from your own games! On chess.com, open a finished g
 struct Review {
     departure: Option<Departure>,
     analysis: Analysis,
+    /// The opponent's moves, checked after the player's.
+    opponent: Analysis,
 }
 
 /// State of the Games screen.
@@ -47,6 +52,8 @@ pub struct GameReview {
     /// Moves of the game on the board.
     ply: usize,
     board: Controller,
+    /// Whether the games are the built-in famous ones: told, not judged.
+    famous: bool,
     /// Why there is nothing to show.
     problem: String,
 }
@@ -64,6 +71,7 @@ impl GameReview {
             reviews: HashMap::new(),
             ply: 0,
             board: Controller::default(),
+            famous: false,
             problem: HOW_TO.into(),
         }
     }
@@ -86,6 +94,7 @@ impl GameReview {
     }
 
     fn show_games(&mut self, games: Vec<PgnGame>) {
+        self.famous = false;
         self.me = guess_player(&games, self.me.take());
         self.games = games;
         self.reviews.clear();
@@ -101,6 +110,7 @@ impl GameReview {
         self.problem.clear();
         self.side = [Color::White, Color::Black]
             .into_iter()
+            .filter(|_| !self.famous)
             .find(|&side| self.me.is_some() && game.tag(tag_of(side)) == self.me.as_deref());
         self.game = match game.replay() {
             Ok(replay) => Some(replay),
@@ -139,6 +149,7 @@ impl GameReview {
                 Review {
                     departure,
                     analysis: Analysis::new(game.clone(), side, first, taught),
+                    opponent: Analysis::of_opponent(game.clone(), side.opposite(), first),
                 }
             });
     }
@@ -154,7 +165,8 @@ impl GameReview {
 
     /// The position the engine should search next, and how deep.
     pub fn job(&self) -> Option<(Position, u8)> {
-        self.review()?.analysis.job()
+        let review = self.review()?;
+        review.analysis.job().or_else(|| review.opponent.job())
     }
 
     /// Takes in the engine's result for [`GameReview::job`].
@@ -162,7 +174,11 @@ impl GameReview {
         if let Some(side) = self.side
             && let Some(review) = self.reviews.get_mut(&(self.selected, side))
         {
-            review.analysis.answer(info);
+            if review.analysis.done() {
+                review.opponent.answer(info);
+            } else {
+                review.analysis.answer(info);
+            }
         }
     }
 
@@ -193,10 +209,26 @@ impl GameReview {
         (self.ply, self.game.as_ref().map_or(0, |g| g.moves.len()))
     }
 
-    /// Whether the engine still has moves to check; how many of how many it has.
+    /// Whether the engine still has moves of the player to check; how many of how
+    /// many it has.
     pub fn analysing(&self) -> Option<(usize, usize)> {
         let analysis = &self.review()?.analysis;
         (!analysis.done()).then(|| analysis.progress())
+    }
+
+    /// The game as kept for the progress page, once the player's moves are checked.
+    pub fn record(&self, now: u64) -> Option<(u64, GameRecord)> {
+        let (game, pgn) = (self.game.as_ref()?, self.games.get(self.selected)?);
+        let accuracy = self.accuracy().0?;
+        let date = date_of(pgn).unwrap_or_default().replace(' ', "");
+        let moves: Vec<String> = game.moves.iter().map(Move::to_string).collect();
+        let record = GameRecord {
+            accuracy: (accuracy * 10.0).round() as u32,
+            result: words::outcome(&pgn.result, self.side?).into(),
+            reviewed: now,
+            date: date.clone(),
+        };
+        Some((game_id(&date, &moves.join(" ")), record))
     }
 
     /// The mistakes found so far.
@@ -204,7 +236,7 @@ impl GameReview {
         self.review().map_or(&[], |r| &r.analysis.mistakes)
     }
 
-    /// Every move in standard notation, with `?` and `??` for mistakes. The first cell
+    /// Every move in standard notation, with `?!`, `?` and `??` for bad ones. The first cell
     /// is `"…"` if Black moved first.
     pub fn cells(&self) -> Vec<String> {
         let Some(game) = &self.game else {
@@ -214,11 +246,12 @@ impl GameReview {
             .moves
             .iter()
             .zip(&game.positions)
-            .map(|(&mv, position)| explain::san(position, mv))
+            .enumerate()
+            .map(|(ply, (&mv, position))| {
+                let mark = self.label(ply).map_or("", rating::Label::mark);
+                format!("{}{mark}", explain::san(position, mv))
+            })
             .collect();
-        for mistake in self.mistakes() {
-            cells[mistake.ply].push_str(mark(mistake.verdict));
-        }
         if self.offset() == 1 {
             cells.insert(0, "…".into());
         }

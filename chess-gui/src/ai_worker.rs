@@ -9,6 +9,7 @@
 //!   `Arc<Mutex<SearchInfo>>`. The worker locks it only for the instant it
 //!   copies in a finished iteration, never during the search itself.
 
+use crate::bots::bot;
 use chess_core::Position;
 use chess_core::ai::{self, SearchInfo};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -28,11 +29,19 @@ pub struct SearchReply {
     pub info: SearchInfo,
 }
 
+/// Who chooses the move.
+enum Player {
+    /// The engine, looking this many half-moves ahead.
+    Engine(u8),
+    /// The bot of this level, with a seed for its whims.
+    Bot(u8, u64),
+}
+
 /// One job for the worker thread.
 struct SearchRequest {
     id: RequestId,
     position: Position,
-    max_depth: u8,
+    player: Player,
     stop: Arc<AtomicBool>,
 }
 
@@ -62,9 +71,15 @@ impl AiWorker {
             // Ends when the GUI drops its `Sender` (or the reply side is gone).
             while let Ok(req) = request_rx.recv() {
                 publish(&shared, SearchInfo::default());
-                let info = ai::search_with(&req.position, req.max_depth, &req.stop, |info| {
-                    publish(&shared, *info);
-                });
+                let report = |info: &SearchInfo| publish(&shared, *info);
+                let info = match req.player {
+                    Player::Engine(depth) => {
+                        ai::search_with(&req.position, depth, &req.stop, report)
+                    }
+                    Player::Bot(level, seed) => {
+                        bot(level).choose(&req.position, seed, &req.stop, report)
+                    }
+                };
                 if reply_tx.send(SearchReply { id: req.id, info }).is_err() {
                     break;
                 }
@@ -85,13 +100,22 @@ impl AiWorker {
     /// Cancels any running search and queues a new one. Returns the id its
     /// reply will carry; replies with any other id are stale.
     pub fn start(&mut self, position: Position, max_depth: u8) -> RequestId {
+        self.send(position, Player::Engine(max_depth))
+    }
+
+    /// The same for a move by the bot of `level`.
+    pub fn start_bot(&mut self, position: Position, level: u8, seed: u64) -> RequestId {
+        self.send(position, Player::Bot(level, seed))
+    }
+
+    fn send(&mut self, position: Position, player: Player) -> RequestId {
         self.stop();
         self.current_stop = Arc::new(AtomicBool::new(false));
         self.next_id += 1;
         let request = SearchRequest {
             id: self.next_id,
             position,
-            max_depth,
+            player,
             stop: Arc::clone(&self.current_stop),
         };
         if let Some(tx) = &self.requests {

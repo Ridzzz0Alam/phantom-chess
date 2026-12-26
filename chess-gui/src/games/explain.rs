@@ -285,7 +285,8 @@ pub fn san(position: &Position, mv: Move) -> String {
     position.to_san(mv).unwrap_or_else(|| mv.to_string())
 }
 
-fn name(kind: PieceKind) -> &'static str {
+/// A piece in words.
+pub fn name(kind: PieceKind) -> &'static str {
     match kind {
         PieceKind::Pawn => "pawn",
         PieceKind::Knight => "knight",

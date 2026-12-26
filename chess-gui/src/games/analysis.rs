@@ -9,6 +9,7 @@
 use chess_core::ai::{MATE, SearchInfo};
 use chess_core::pgn::Replay;
 use chess_core::{Color, Move, Position};
+use std::collections::BTreeMap;
 
 /// Half-moves the engine looks ahead before the player's move; one less after it.
 pub const DEPTH: u8 = 5;
@@ -41,6 +42,17 @@ pub struct Mistake {
     pub after: i32,
 }
 
+/// The engine's opinion of one move. Scores as in [`Mistake`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Check {
+    /// The strongest move.
+    pub best: Move,
+    /// Whether that was the move played.
+    pub played_best: bool,
+    pub before: i32,
+    pub after: i32,
+}
+
 /// What the next search is for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Step {
@@ -60,7 +72,11 @@ pub struct Analysis {
     player: Color,
     /// Moves to recommend at the first ply if they are about as good as the best.
     taught: (usize, Vec<Move>),
+    /// Whether to look for other good moves instead of a mistake (slow).
+    alternatives: bool,
     step: Step,
+    /// Every move checked so far, by its index in the game.
+    pub checks: BTreeMap<usize, Check>,
     /// The mistakes found so far, in game order.
     pub mistakes: Vec<Mistake>,
 }
@@ -73,10 +89,19 @@ impl Analysis {
             game,
             player,
             taught: (first, taught),
+            alternatives: true,
             step: Step::Done,
+            checks: BTreeMap::new(),
             mistakes: Vec::new(),
         };
         analysis.go_to(first);
+        analysis
+    }
+
+    /// The same for the opponent's moves, whose alternatives do not matter.
+    pub fn of_opponent(game: Replay, opponent: Color, first: usize) -> Analysis {
+        let mut analysis = Analysis::new(game, opponent, first, Vec::new());
+        analysis.alternatives = false;
         analysis
     }
 
@@ -114,16 +139,24 @@ impl Analysis {
             return;
         };
         match std::mem::replace(&mut self.step, Step::Done) {
-            Step::Best(ply) if info.best_move == Some(self.game.moves[ply]) => self.go_to(ply + 1),
+            Step::Best(ply) if info.best_move == Some(self.game.moves[ply]) => {
+                self.note(ply, info, info.score);
+                self.go_to(ply + 1);
+            }
             Step::Best(ply) => self.step = Step::Played(ply, info),
-            Step::Played(ply, best) => match judge(ply, best, &searched, info) {
-                Some(mistake) => {
-                    let mut left = self.game.positions[ply].legal_moves();
-                    left.retain(|&mv| mv != mistake.best && mv != self.game.moves[ply]);
-                    self.try_alternatives(mistake, left);
+            Step::Played(ply, best) => {
+                self.note(ply, best, score_for_mover(&searched, info));
+                match judge(ply, best, &searched, info) {
+                    Some(mistake) => {
+                        let mut left = self.game.positions[ply].legal_moves();
+                        left.retain(|&mv| {
+                            self.alternatives && mv != mistake.best && mv != self.game.moves[ply]
+                        });
+                        self.try_alternatives(mistake, left);
+                    }
+                    None => self.go_to(ply + 1),
                 }
-                None => self.go_to(ply + 1),
-            },
+            }
             Step::Alternative(mut mistake, mut left) => {
                 if let Some(mv) = left.pop()
                     && about_as_good(mistake.before, score_for_mover(&searched, info))
@@ -133,6 +166,18 @@ impl Analysis {
                 self.try_alternatives(mistake, left);
             }
             Step::Done => {}
+        }
+    }
+
+    fn note(&mut self, ply: usize, best: SearchInfo, after: i32) {
+        if let Some(mv) = best.best_move {
+            let check = Check {
+                best: mv,
+                played_best: mv == self.game.moves[ply],
+                before: best.score,
+                after,
+            };
+            self.checks.insert(ply, check);
         }
     }
 
@@ -212,12 +257,13 @@ pub fn score_for_mover(searched: &Position, info: SearchInfo) -> i32 {
 
 /// Chance to win in percent, by the formula Lichess uses. It keeps small slips in
 /// decided positions from counting: losing a rook matters less when a queen up.
-fn chance(score: i32) -> f64 {
+pub fn chance(score: i32) -> f64 {
     let score = f64::from(score.clamp(-1500, 1500));
     100.0 / (1.0 + (-0.003_68 * score).exp())
 }
 
-fn verdict(before: i32, after: i32) -> Option<Verdict> {
+/// Whether going from one score to another is a mistake.
+pub fn verdict(before: i32, after: i32) -> Option<Verdict> {
     let wins = |score: i32| score > 0 && mate_in(score).is_some();
     let loses = |score: i32| score < 0 && mate_in(score).is_some();
     let drop = chance(before) - chance(after);

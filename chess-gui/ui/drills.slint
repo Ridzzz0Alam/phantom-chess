@@ -1,0 +1,66 @@
+// The endgame drills' card. Rust fills the Drills global and handles its
+// callbacks (bridge/drills.rs).
+
+import { ComboBox } from "std-widgets.slint";
+import { MainButton, PlainButton, Card, CardBody, CardFooter, Coach, Figure, MoveTable, MoveRow, Theme } from "widgets.slint";
+
+export global Drills {
+    in property <bool> loaded;
+    in property <[string]> drills;
+    in-out property <int> drill;
+    in property <string> lesson;
+    in property <string> message;
+    in property <string> warning;      // problem with the results file, or ""
+    in property <int> clean;
+    in property <int> runs;
+    in property <string> best;
+    in property <bool> finished;
+
+    callback open();
+    callback ready();                  // the endings are calculated; from another thread
+    callback chosen(int);
+    callback hint();
+    callback restart();
+    callback next();
+}
+
+export component DrillPanel inherits Card {
+    in property <[MoveRow]> moves;
+    title: "Endgames";
+    icon: @image-url("images/flat/icon-endgames.svg");
+
+    CardBody {
+        if Drills.warning != "": Text {
+            text: Drills.warning;
+            wrap: word-wrap;
+            color: #ff9a6b;
+        }
+        ComboBox {
+            enabled: Drills.loaded;
+            model: Drills.drills;
+            current-index <=> Drills.drill;
+            selected => { Drills.chosen(self.current-index); }
+        }
+        Coach {
+            picture: @image-url("images/flat/white-king.svg");
+            message: Drills.loaded ? Drills.message : "One moment, I am working out every possible ending…";
+            min-bubble-height: 96px;
+        }
+        Text { text: Drills.lesson; wrap: word-wrap; color: Theme.muted; font-size: 12px; }
+        HorizontalLayout {
+            spacing: 8px;
+            Figure { value: Drills.clean + " / " + Drills.runs; label: "Without help"; }
+            Figure { value: Drills.best; label: "Fewest moves"; }
+        }
+        MoveTable { moves: root.moves; }
+    }
+    CardFooter {
+        HorizontalLayout {
+            spacing: 8px;
+            PlainButton { text: "Hint"; enabled: Drills.loaded && !Drills.finished; clicked => { Drills.hint(); } }
+            PlainButton { text: "Start again"; enabled: Drills.loaded; clicked => { Drills.restart(); } }
+        }
+        if !Drills.finished: PlainButton { height: 52px; text: "Another position"; enabled: Drills.loaded; clicked => { Drills.next(); } }
+        if Drills.finished: MainButton { text: "Next position"; clicked => { Drills.next(); } }
+    }
+}
