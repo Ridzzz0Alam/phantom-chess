@@ -1,14 +1,13 @@
 //! The tactics trainer's half of the bridge: callbacks and view updates for
 //! [`PuzzleTrainer`].
 
-use super::{MainWindow, Puzzles, Screen, Shared, State, refresh, string_model};
+use super::{MainWindow, Puzzles, Screen, Shared, State, refresh, since_1970, string_model};
 use crate::puzzles::PuzzleTrainer;
 use crate::save::SAVE_DIR;
 use chess_core::{Color, puzzle};
 use slint::ComponentHandle;
 use std::path::Path;
 use std::rc::Rc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// Connects the puzzle panel's callbacks.
 pub(super) fn connect(ui: &MainWindow, state: &Shared) {
@@ -53,12 +52,6 @@ fn open(st: &mut State) {
     if st.puzzles.is_some() {
         st.screen = Screen::Puzzles;
     }
-}
-
-fn since_1970() -> Duration {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
 }
 
 /// Runs `f` on the tactics trainer and redraws.

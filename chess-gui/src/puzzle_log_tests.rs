@@ -1,9 +1,11 @@
 //! Unit tests for `puzzle_log.rs`.
 
 use super::*;
+use std::fs;
+use std::path::PathBuf;
 
 const NOW: u64 = 1_798_000_000;
-const DAY: u64 = 24 * HOUR;
+const DAY: u64 = 24 * 3600;
 
 fn temp_file(tag: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("phantom-log-{tag}-{}", std::process::id()));

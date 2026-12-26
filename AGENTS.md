@@ -60,7 +60,8 @@ Before saying a task is done, **all four must pass**: build, test, clippy, fmt.
 | Standard notation (`Nf3`) | `chess-core/src/san.rs` |
 | Opening book: text, parser | `chess-core/data/openings.txt`, `chess-core/src/book.rs` |
 | Puzzles: text, parser; picking script | `chess-core/data/puzzles.txt` (generated), `chess-core/src/puzzle.rs`; `scripts/pick-puzzles.sh` |
-| Learn mode logic | `chess-gui/src/trainer.rs` |
+| Learn mode logic; reviews; results file | `chess-gui/src/trainer.rs`; `chess-gui/src/trainer/review.rs`; `chess-gui/src/line_log.rs` |
+| Safe saving of progress files (shared) | `chess-gui/src/progress_file.rs` |
 | Puzzle trainer logic; rating, reviews, results file | `chess-gui/src/puzzles.rs`; `chess-gui/src/puzzle_log.rs` |
 | Macros `sq!`, `perft_tests!`, `pst!` | `chess-core/src/macros.rs` |
 | README link checker (run after moving code) | `scripts/check-readme-links.sh` |

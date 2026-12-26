@@ -5,7 +5,7 @@
 > right now* and *what to do next*. Update the "Current state" and "Next steps" sections at the end
 > of every session.
 
-_Last updated: 2026-12-26 (session 5: puzzle trainer, new board style)_
+_Last updated: 2026-12-26 (session 6: Phase 2, saved opening progress and reviews)_
 
 ## Current state
 - **The university project is finished and graded.** The project is now the owner's personal chess trainer;
@@ -13,10 +13,12 @@ _Last updated: 2026-12-26 (session 5: puzzle trainer, new board style)_
 - **Phase 1 (Learn openings) is done** in the GUI: 13 openings, 51 lines, study and practice modes.
 - **Phase 3 (puzzles) is done**: 3,616 puzzles rated 400–1200, own puzzle rating, hints, solutions, theme filter; missed
   puzzles come back after 1, 2, 4, 8 days. Results are in `saves/puzzles.txt` (relative to the start folder).
-- **Phase 2 is not started**: Learn mode still forgets its ticks when the window closes.
+- **Phase 2 (remember openings) is done**: results per line in `saves/training.txt`, reviews after 1, 2, 4… 64 days,
+  "Due today" button, lines learned per opening. Both trainers save through `progress_file.rs`.
 - The GUI follows chess.com's layout: menu (Play / Puzzles / Learn), board with player rows, one card per screen.
   Shared widgets and colours are in `ui/widgets.slint`. Flat board by default, 3D from the menu; always dark.
-- Session 5's work (puzzles, new window) is committed and pushed to `main`.
+- Session 5's work (puzzles, new window) is committed and pushed to `main`. Session 6's work
+  (saved opening progress) is too.
 - The repository is `Ridzzz0Alam/phantom-chess` (public). The old address, `Phantom-Chess-Game-Rust`, now leads to the
   unrelated `codeforces` project: never push chess there.
 
@@ -25,10 +27,9 @@ _Last updated: 2026-12-26 (session 5: puzzle trainer, new board style)_
 - `cargo run -p chess-tui` for the terminal version (no Learn mode there yet). Press `?` for keys.
 
 ## Next steps
-1. **Owner:** try the new window and puzzles, and note anything confusing.
-2. Phase 2: save opening progress, "Due today", lines learned per opening. Reuse the ideas in `chess-gui/src/puzzle_log.rs`
-   (`end` line, write to a temporary file and rename, move a damaged file aside).
-3. Phase 4: learn from my own games.
+1. **Owner:** use Learn, "Due today" and the puzzles for a few days, and note
+   anything confusing.
+2. Phase 4: learn from my own games.
 
 ## Session log
 - **2026-11-20**: Phases 1–7 in one session. Engine, FEN, move generation (perft-verified),
@@ -44,6 +45,8 @@ _Last updated: 2026-12-26 (session 5: puzzle trainer, new board style)_
   (chess-core), `trainer.rs`, `bridge/learn.rs` (chess-gui). Checked in the real window.
 - **2026-12-26 (session 5)**: Phase 3, and a chess.com-style 2D board at the owner's request (the 3D one looked fake to them).
   Then the whole window was rebuilt after looking at chess.com with the owner's go-ahead. All checks green, tested in the real window.
+- **2026-12-26 (session 6)**: Phase 2: `line_log.rs`, `trainer/review.rs`, and `progress_file.rs` (taken out of `puzzle_log.rs`).
+  Tested in the real window, including a killed app, a cut-off file and an unreadable file.
 
 ## Decisions worth remembering
 - `Position::make_move` is **checked** (returns `Result<(), MoveError>`); the unchecked `apply` is `pub(crate)`.
@@ -66,6 +69,10 @@ _Last updated: 2026-12-26 (session 5: puzzle trainer, new board style)_
   "1 day" is 18 hours, so practising a bit earlier the next day still finds the reviews ready.
 - Board art must be freely licensed (public repo): never copy chess.com's piece images. The flat
   pieces come from `scripts/draw-pieces.sh`; edit that, not the SVG files.
+- Openings: a line is "learned" if its latest run had no mistakes or hints. A slip is saved at once, so closing the app
+  does not hide it. Practising before the due date never changes the date, except that a slip resets it to 1 day.
+- `training.txt` knows a line by side + moves, so titles can change freely; changing a line's moves in the book starts it
+  afresh (the old result stays in the file).
 - Learn mode has its own `Controller` for its board, so the game in progress is never touched.
 - The opening book allows one answer per position for the learner; only the opponent branches.
 - Opening frequencies come from the Lichess monthly archive: the live explorer API now needs a login.

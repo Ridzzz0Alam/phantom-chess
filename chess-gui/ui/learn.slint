@@ -12,6 +12,9 @@ export global Learn {
     in property <string> about;
     in property <string> message;
     in property <string> progress;
+    in property <string> warning;      // problem with the results file, or ""
+    in property <int> due;             // lines to review, all openings together
+    in property <bool> reviewing;
     in property <bool> practising;
     in property <bool> finished;
 
@@ -22,6 +25,7 @@ export global Learn {
     callback next();
     callback back();
     callback practise();
+    callback review();
     callback hint();
 }
 
@@ -31,6 +35,11 @@ export component LearnPanel inherits Card {
     icon: @image-url("images/flat/icon-learn.svg");
 
     CardBody {
+        if Learn.warning != "": Text {
+            text: Learn.warning;
+            wrap: word-wrap;
+            color: #ff9a6b;
+        }
         ComboBox {
             model: Learn.openings;
             current-index <=> Learn.opening;
@@ -59,6 +68,7 @@ export component LearnPanel inherits Card {
         MoveTable { moves: root.moves; }
     }
     CardFooter {
+        property <bool> next-review: Learn.reviewing && Learn.finished && Learn.due > 0;
         if !Learn.practising: HorizontalLayout {
             spacing: 8px;
             PlainButton { text: "‹  Back"; clicked => { Learn.back(); } }
@@ -69,9 +79,19 @@ export component LearnPanel inherits Card {
             PlainButton { text: "Study the line"; clicked => { Learn.study(); } }
             PlainButton { text: "Hint"; enabled: !Learn.finished; clicked => { Learn.hint(); } }
         }
-        MainButton {
-            text: Learn.practising && !Learn.finished ? "Restart" : "Practise";
-            clicked => { Learn.practise(); }
+        HorizontalLayout {
+            spacing: 8px;
+            if !next-review: PlainButton {
+                width: 116px;
+                height: 52px;
+                text: "Due today: " + Learn.due;
+                clicked => { Learn.review(); }
+            }
+            MainButton {
+                horizontal-stretch: 1;
+                text: next-review ? "Next review" : Learn.practising && !Learn.finished ? "Restart" : "Practise";
+                clicked => { if next-review { Learn.review(); } else { Learn.practise(); } }
+            }
         }
     }
 }

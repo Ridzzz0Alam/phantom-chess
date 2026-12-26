@@ -119,8 +119,16 @@ Choose **Learn** in the GUI's menu to train the openings that players rated unde
 game is kept; **Play** returns to it.
 - **Study**: choose an opening and a line, then step through it with **Next** / **Back**. Each of your moves is explained.
 - **Practise**: play the moves from memory. A simulated opponent chooses its replies as often as real players do.
-  Wrong moves are taken back, **Hint** first shows the piece and then the move, and a line played without
-  mistakes or hints gets a ✓ (until the window is closed).
+  Wrong moves are taken back, and **Hint** first shows the piece and then the move. A line played without
+  mistakes or hints counts as learned and gets a ✓; the list shows the count for each opening, e.g. *Italian Game (2/5)*.
+- **Due today**: lines come back for review just before you would forget them, mixed from all openings. A learned
+  line returns the next day, and each clean review doubles the wait (2, 4, 8… up to 64 days). A mistake or hint brings
+  it back the next day. Extra practice before a line is due does not change its date.
+
+![Reviewing the lines that are due today](docs/screenshots/gui-learn.png)
+
+Progress is kept in `saves/training.txt`, in the folder the program is started from. If that file is ever damaged, it is
+renamed and reported, never overwritten.
 
 There are 13 openings (10 for White, 3 for Black) with 51 lines in [`openings.txt`](chess-core/data/openings.txt), a plain
 text file that is easy to extend. The frequencies come from 11,222 rated games between players under 1000 in the
@@ -266,10 +274,13 @@ phantom-chess/                Cargo workspace
               controller.rs   GUI game state, no Slint (unit-tested)
               bridge.rs       Slint models + callbacks; talks to the AI worker
               trainer.rs      Learn mode state, no Slint (unit-tested)
+              trainer/review.rs which lines are learned, due, and asked next
+              line_log.rs     opening results and reviews, saves/training.txt
               bridge/learn.rs Learn mode panel callbacks
               puzzles.rs      puzzle trainer state, no Slint (unit-tested)
               puzzles/pick.rs which puzzle comes next
               puzzle_log.rs   puzzle rating, reviews, saves/puzzles.txt
+              progress_file.rs safe saving for both; damaged files are kept
               bridge/puzzles.rs puzzle panel callbacks
               ai_worker.rs    AI thread: channels, Arc<AtomicBool>, Arc<Mutex<SearchInfo>>
               save.rs         saves/<name>.fen + SaveError
@@ -348,8 +359,9 @@ cargo fmt --all -- --check
   flipping, move-list numbering, save/load, and ignoring a stale computer move.
 - **Opening book** ([`tests/book.rs`](chess-core/tests/book.rs)): every line is legal, every move to learn is
   explained, there is one answer per position, and the engine finds no blunders among the taught moves.
-- **Learn mode** ([`trainer_tests.rs`](chess-gui/src/trainer_tests.rs)): every line can be practised to the end;
-  wrong moves, illegal moves, hints and the opponent's choice of lines.
+- **Learn mode** ([`trainer_tests.rs`](chess-gui/src/trainer_tests.rs), [`line_log_tests.rs`](chess-gui/src/line_log_tests.rs)):
+  every line can be practised to the end; wrong moves, illegal moves, hints and the opponent's choice of lines; review
+  dates, mixed reviews, progress after reopening, and damaged or cut-off files.
 - **Puzzles** ([`tests/puzzles.rs`](chess-core/tests/puzzles.rs), [`puzzles_tests.rs`](chess-gui/src/puzzles_tests.rs),
   [`puzzle_log_tests.rs`](chess-gui/src/puzzle_log_tests.rs)): every solution is legal and every mate is mate; hints, promotion,
   other checkmates, reviews and filters; a cut-off or damaged results file is always noticed and kept.
@@ -369,5 +381,5 @@ project ([`draw-pieces.sh`](scripts/draw-pieces.sh)). Puzzles and opening statis
   - ✅ `macro_rules!` macros: `sq!(e4)` square literals, generated perft tests, piece-square tables
   - ✅ an alpha-beta AI opponent on a worker thread (`Arc<AtomicBool>` stop flag, `Arc<Mutex<…>>` progress, `while let` message loop)
   - ✅ a Slint GUI
-- **Personal trainer** (now): Learn mode and the puzzle trainer are done; next are saved opening progress and analysis of my own
+- **Personal trainer** (now): Learn mode with spaced repetition and the puzzle trainer are done; next is analysis of my own
   games. See [PLAN.md](PLAN.md).

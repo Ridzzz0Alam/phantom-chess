@@ -4,9 +4,13 @@
 //! Slint-free like [`Controller`], which it reuses for the board. It has its own
 //! board, so the game in progress is untouched while learning.
 
+mod review;
+
 use crate::controller::{Controller, SquareView};
+use crate::line_log::LineFile;
 use chess_core::book::{Line, Opening, Step};
 use chess_core::{AnyGame, Color, Move, Square};
+use std::path::PathBuf;
 
 /// What the learner is doing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,19 +34,27 @@ pub struct Trainer {
     mistakes: u32,
     hints: u32,
     message: String,
-    /// Clean practice runs this session, per opening and line.
-    clean_runs: Vec<Vec<u32>>,
+    /// Whether the line came from the due reviews (see `trainer/review.rs`).
+    reviewing: bool,
+    /// Whether the current practice run is already in the results.
+    noted: bool,
+    /// Problem with the results file, or `""`.
+    warning: String,
+    file: LineFile,
+    /// Unix time in seconds, set by the caller before each action.
+    now: u64,
     rng: u64,
 }
 
 impl Trainer {
-    /// Starts by studying the first line of `book`; `seed` varies the simulated
-    /// opponent. `None` if the book has no openings or an opening has no lines.
-    pub fn new(book: Vec<Opening>, seed: u64) -> Option<Trainer> {
+    /// Starts by studying the first line of `book`, with the results kept in `path`;
+    /// `now` is the Unix time and `seed` varies the simulated opponent. `None` if the
+    /// book has no openings or an opening has no lines.
+    pub fn new(book: Vec<Opening>, path: PathBuf, now: u64, seed: u64) -> Option<Trainer> {
         if book.is_empty() || book.iter().any(|o| o.lines.is_empty()) {
             return None;
         }
-        let clean_runs = book.iter().map(|o| vec![0; o.lines.len()]).collect();
+        let (file, warning) = LineFile::open(path, now);
         let mut trainer = Trainer {
             book,
             opening: 0,
@@ -53,26 +65,39 @@ impl Trainer {
             mistakes: 0,
             hints: 0,
             message: String::new(),
-            clean_runs,
+            reviewing: false,
+            noted: false,
+            warning: warning.unwrap_or_default(),
+            file,
+            now,
             rng: seed | 1, // xorshift needs a non-zero state
         };
         trainer.study(0);
+        if let Some(greeting) = trainer.reviews_waiting() {
+            trainer.message = greeting;
+        }
         Some(trainer)
     }
 
-    /// Names of all openings.
-    pub fn opening_names(&self) -> Vec<String> {
-        self.book.iter().map(|o| o.name.clone()).collect()
+    /// Tells the trainer the time, which decides which reviews are due.
+    pub fn set_now(&mut self, now: u64) {
+        self.now = now;
     }
 
-    /// Titles of the current opening's lines; a tick marks lines practised without mistakes.
+    /// Titles of the current opening's lines; a tick marks learned lines.
     pub fn line_titles(&self) -> Vec<String> {
-        let done = &self.clean_runs[self.opening];
+        let tick = |i| {
+            if self.learned(self.opening, i) {
+                "✓ "
+            } else {
+                ""
+            }
+        };
         self.current()
             .lines
             .iter()
-            .zip(done)
-            .map(|(l, &runs)| format!("{}{}", if runs > 0 { "✓ " } else { "" }, l.title))
+            .enumerate()
+            .map(|(i, l)| format!("{}{}", tick(i), l.title))
             .collect()
     }
 
@@ -96,11 +121,13 @@ impl Trainer {
         self.ply == self.steps().len()
     }
 
-    /// The side, how common the opening is, and its plan.
+    /// The side, how common the opening is, the lines learned, and its plan.
     pub fn about(&self) -> String {
         let o = self.current();
+        let (learned, lines) = (self.learned_in(self.opening), o.lines.len());
         format!(
-            "You play {}. Seen in {} of games under 1000.\n{}",
+            "You play {}. Seen in {} of games under 1000.\n\
+             Learned {learned} of {lines} lines (✓ = played without mistakes or hints).\n{}",
             o.side, o.seen, o.idea
         )
     }
@@ -110,11 +137,11 @@ impl Trainer {
         &self.message
     }
 
-    /// Progress, e.g. `"Move 5 of 12"`.
+    /// Progress, e.g. `"Move 5 of 12 · comes back tomorrow"`.
     pub fn progress(&self) -> String {
         let position = format!("Move {} of {}", self.ply, self.steps().len());
         match self.mode {
-            Mode::Study => position,
+            Mode::Study => format!("{position} · {}", self.schedule()),
             Mode::Practice => format!(
                 "{position} · mistakes: {} · hints: {}",
                 self.mistakes, self.hints
@@ -158,6 +185,7 @@ impl Trainer {
         if index < self.current().lines.len() {
             self.line = index;
             self.mode = Mode::Study;
+            self.reviewing = false;
             self.reset_board();
             self.message = "Press Next to play through the line. Each of your moves is \
                             explained. Then try Practise."
@@ -181,16 +209,32 @@ impl Trainer {
         }
     }
 
-    /// Practice: the simulated opponent picks a line and play starts over.
+    /// Practice: the simulated opponent picks a line and play starts over. An
+    /// unfinished review starts over with the same line.
     pub fn practise(&mut self) {
-        self.line = self.pick_line();
-        self.mode = Mode::Practice;
-        self.reset_board();
-        self.message = "Your move: play the opening from memory.".into();
-        if !self.learner_to_move() {
-            self.advance();
-            self.message = format!("{} Your answer?", self.opponent_played());
+        let same_review = self.reviewing && !self.finished();
+        if !same_review {
+            self.line = self.pick_line();
         }
+        self.start(same_review);
+    }
+
+    /// Asks the current line from its first move.
+    fn start(&mut self, reviewing: bool) {
+        self.mode = Mode::Practice;
+        self.reviewing = reviewing;
+        self.reset_board();
+        let task = if self.learner_to_move() {
+            "Your move: play the opening from memory.".to_string()
+        } else {
+            self.advance();
+            format!("{} Your answer?", self.opponent_played())
+        };
+        self.message = if reviewing {
+            format!("Review: {}.\n{task}", self.current().name)
+        } else {
+            task
+        };
     }
 
     /// Practice: selects the right piece, then (asked again) names the move.
@@ -199,6 +243,7 @@ impl Trainer {
             return;
         };
         self.hints += 1;
+        self.note_run(false);
         let selected = self
             .squares()
             .iter()
@@ -251,6 +296,7 @@ impl Trainer {
 
     fn wrong_move(&mut self, what: &str) {
         self.mistakes += 1;
+        self.note_run(false);
         self.message = format!("{what} is not the move in this line. Try again, or press Hint.");
     }
 
@@ -262,7 +308,7 @@ impl Trainer {
         }
         let clean = self.mistakes == 0 && self.hints == 0;
         if clean {
-            self.clean_runs[self.opening][self.line] += 1;
+            self.note_run(true);
         }
         let result = if clean {
             "no mistakes!".to_string()
@@ -270,8 +316,10 @@ impl Trainer {
             format!("mistakes: {}, hints: {}.", self.mistakes, self.hints)
         };
         let title = &self.current_line().title;
-        self.message =
-            format!("{praise}\nLine complete ({title}): {result} Press Practise for another.");
+        self.message = format!(
+            "{praise}\nLine complete ({title}): {result} {}",
+            self.what_next()
+        );
     }
 
     /// Plays the line's next move on the board; false at the end of the line.
@@ -329,27 +377,7 @@ impl Trainer {
         self.ply = 0;
         self.mistakes = 0;
         self.hints = 0;
-    }
-
-    /// Picks a line at random: common replies come up more often, lines already
-    /// practised cleanly less often.
-    fn pick_line(&mut self) -> usize {
-        let done = &self.clean_runs[self.opening];
-        let weights: Vec<u64> = self
-            .current()
-            .lines
-            .iter()
-            .zip(done)
-            .map(|(l, &runs)| (u64::from(l.weight) * 12 / (1 + u64::from(runs) * 3)).max(1))
-            .collect();
-        let mut roll = self.random() % weights.iter().sum::<u64>().max(1);
-        for (i, &weight) in weights.iter().enumerate() {
-            if roll < weight {
-                return i;
-            }
-            roll -= weight;
-        }
-        0
+        self.noted = false;
     }
 
     /// Xorshift: plenty for choosing lines, and needs no dependency.

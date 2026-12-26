@@ -22,7 +22,7 @@ use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 use std::cell::{Cell, RefCell};
 use std::path::Path;
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 slint::include_modules!();
 
@@ -321,6 +321,13 @@ fn move_row(line: &str) -> MoveRow {
         white: white.into(),
         black: black.into(),
     }
+}
+
+/// The Unix time; the trainers use it to schedule reviews.
+fn since_1970() -> Duration {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
 }
 
 /// A Slint model holding `items`.

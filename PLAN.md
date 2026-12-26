@@ -20,6 +20,8 @@ hanging pieces and short tactics, so Phase 3 matters more for rating than adding
 | Parser and types (`Opening`, `Line`, `Step`) | `chess-core/src/book.rs` |
 | Standard notation (`Nf3`, `exd5`, `O-O`) | `chess-core/src/san.rs` |
 | Study / practice logic, no Slint | `chess-gui/src/trainer.rs` |
+| Learned lines, "Due today", which line is asked | `chess-gui/src/trainer/review.rs` |
+| Results per line, waits, `saves/training.txt` | `chess-gui/src/line_log.rs`, `chess-gui/src/progress_file.rs` |
 | Panel and callbacks | `chess-gui/ui/learn.slint`, `chess-gui/src/bridge/learn.rs` |
 
 Rules for the book (enforced by `chess-core/tests/book.rs`):
@@ -38,14 +40,13 @@ Rules for the book (enforced by `chess-core/tests/book.rs`):
 - [x] [Claude] Practice mode: simulated opponent weighted by real frequencies, hints, mistakes taken back.
 - [x] [Claude] "Learn openings" button in the GUI; the current game is kept.
 
-### Phase 2 — Remember what I learned
-Today ticks and counts are lost when the window closes.
-- [ ] [Claude] Save results per line to `saves/training.txt`: attempts, clean runs, last practised date.
+### Phase 2 — Remember what I learned ✅
+- [x] [Claude] Save results per line to `saves/training.txt`: attempts, clean runs, last practised date.
   Hand-written format, errors shown in the panel, a corrupt file must never lose data silently.
-- [ ] [Claude] Spaced repetition: a clean run doubles the wait before a line is due (1, 2, 4, 8… days); a
-  mistake resets it to 1.
-- [ ] [Claude] "Due today" button that mixes due lines from all openings.
-- [ ] [Light] Show "n of m lines learned" next to each opening's name.
+- [x] [Claude] Spaced repetition: a clean run doubles the wait before a line is due (1, 2, 4, 8… days); a
+  mistake resets it to 1. Only a clean run of a *due* line doubles it; the longest wait is 64 days.
+- [x] [Claude] "Due today" button that mixes due lines from all openings.
+- [x] [Light] Show "n of m lines learned" next to each opening's name.
 
 **Done when:** closing and reopening the app keeps progress, and the due list matches the dates.
 
@@ -97,3 +98,4 @@ Leave the London and Queen's Gambit until you want to open with 1.d4.
 2026-12-26 | claude-opus-5-6 | 3 | Puzzle trainer: puzzle.rs + data/puzzles.txt (3,616 puzzles, scripts/pick-puzzles.sh), chess-gui puzzles.rs, puzzle_log.rs, bridge/puzzles.rs, ui/puzzles.slint. Built before Phase 2; puzzle_log.rs already has the safe save format and waits of 1, 2, 4, 8 days that Phase 2 needs. Checked in the real window.
 2026-12-26 | claude-opus-5-6 | extra | chess.com-style 2D board, default. Pieces are our own drawings (scripts/draw-pieces.sh); chess.com's images are copyrighted.
 2026-12-26 | claude-opus-5-6 | extra | Window rebuilt after chess.com's layout: menu, player rows, one card per screen (play/learn/puzzles.slint, widgets.slint). Learn is now a Slint global. The move list uses SAN.
+2026-12-26 | claude-opus-5-6 | 2 | Saved opening progress and reviews: line_log.rs, trainer/review.rs, ui/learn.slint. Safe file handling moved from puzzle_log.rs to progress_file.rs (shared; puzzles.txt format unchanged). Checked in the real window.
