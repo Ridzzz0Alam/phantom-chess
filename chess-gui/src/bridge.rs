@@ -1,6 +1,7 @@
 //! Glue between the Slint window (`ui/board.slint`) and the Rust side:
 //! [`Controller`] for the game, [`AiWorker`] for the computer, and (in
-//! `bridge/`) [`Trainer`] for Learn mode, [`PuzzleTrainer`] for puzzles and
+//! `bridge/`) [`Trainer`] for the openings, [`Teacher`] for
+//! the attack and defence lessons, [`PuzzleTrainer`] for puzzles and
 //! [`GameReview`] for the player's own games.
 //!
 //! Threading: everything here runs on the GUI thread. The AI thread never
@@ -11,7 +12,9 @@
 mod coach;
 mod drills;
 mod games;
+mod home;
 mod learn;
+mod lessons;
 mod overview;
 mod puzzles;
 mod rush;
@@ -23,6 +26,7 @@ use crate::bots::BOTS;
 use crate::controller::{Controller, SquareView};
 use crate::drills::DrillTrainer;
 use crate::games::GameReview;
+use crate::lessons::Teacher;
 use crate::puzzles::PuzzleTrainer;
 use crate::rush::Rush;
 use crate::save::SAVE_DIR;
@@ -43,8 +47,12 @@ use view::*;
 /// What the window shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Screen {
+    Home,
     Game,
+    /// The openings.
     Learn,
+    /// Attack and defence.
+    Lesson,
     Puzzles,
     Rush,
     Drills,
@@ -62,6 +70,8 @@ struct State {
     ai_note_fen: Option<String>,
     /// Learn mode, created on first use; it keeps its own board.
     trainer: Option<Trainer>,
+    /// Attack and defence lessons, with their own board.
+    teacher: Option<Teacher>,
     /// Tactics trainer, created on first use; it keeps its own board too.
     puzzles: Option<PuzzleTrainer>,
     /// Puzzle Rush, created on first use, with its own board.
@@ -137,20 +147,22 @@ pub fn run() -> Result<(), slint::PlatformError> {
         pending: None,
         ai_note_fen: None,
         trainer: None,
+        teacher: None,
         puzzles: None,
         rush: None,
         drills: None,
         games: None,
         coach: None,
-        screen: Screen::Game,
-        shown: Cell::new((Screen::Game, 0, 32)),
+        screen: Screen::Home,
+        shown: Cell::new((Screen::Home, 0, 32)),
         settings: settings::load(&ui),
         sounds: Sounds::new(),
         squares: Rc::new(VecModel::default()),
         moves: Rc::new(VecModel::default()),
     }));
     {
-        let st = state.borrow();
+        let mut st = state.borrow_mut();
+        home::open(&mut st);
         ui.set_squares(ModelRc::from(Rc::clone(&st.squares)));
         ui.set_moves(ModelRc::from(Rc::clone(&st.moves)));
         refresh(&ui, &st);
@@ -159,7 +171,9 @@ pub fn run() -> Result<(), slint::PlatformError> {
     settings::connect(&ui, &state);
     let names = BOTS.iter().map(|b| b.name.to_string());
     ui.global::<Bots>().set_names(string_model(names.collect()));
+    home::connect(&ui, &state);
     learn::connect(&ui, &state);
+    lessons::connect(&ui, &state);
     puzzles::connect(&ui, &state);
     let _rush_clock = rush::connect(&ui, &state);
     drills::connect(&ui, &state);
@@ -180,10 +194,11 @@ pub fn run() -> Result<(), slint::PlatformError> {
             match screen {
                 Ok(Screen::Game) => update(&ui, &s, |ctl| ctl.click(square)),
                 Ok(Screen::Learn) => learn::update(&ui, &s, |t| t.click(square)),
+                Ok(Screen::Lesson) => lessons::update(&ui, &s, |t| t.click(square)),
                 Ok(Screen::Puzzles) => puzzles::update(&ui, &s, |t| t.click(square)),
                 Ok(Screen::Rush) => rush::update(&ui, &s, |r| r.click(square, Instant::now())),
                 Ok(Screen::Drills) => drills::update(&ui, &s, |t| t.click(square)),
-                Ok(Screen::Games | Screen::Progress) => {} // only looked at
+                Ok(Screen::Home | Screen::Games | Screen::Progress) => {} // only looked at
                 Err(_) => {} // re-entrant callback: ignore rather than panic
             }
         }

@@ -5,6 +5,7 @@ use super::{MainWindow, Puzzles, Screen, Shared, State, refresh, since_1970, str
 use crate::own_puzzles::OwnPuzzle;
 use crate::puzzles::PuzzleTrainer;
 use crate::save::SAVE_DIR;
+use chess_core::puzzle::Theme;
 use chess_core::{Color, puzzle};
 use slint::ComponentHandle;
 use std::path::Path;
@@ -63,6 +64,16 @@ pub(super) fn practise(st: &mut State, ids: &[String]) {
     if let Some(trainer) = &mut st.puzzles {
         trainer.set_now(since_1970().as_secs());
         trainer.practise(ids);
+    }
+}
+
+/// Shows puzzles on one theme.
+pub(super) fn practise_theme(st: &mut State, theme: Theme) {
+    open(st);
+    let index = Theme::ALL.iter().position(|&t| t == theme);
+    if let (Some(trainer), Some(index)) = (&mut st.puzzles, index) {
+        trainer.set_now(since_1970().as_secs());
+        trainer.set_filter(index + 1); // the first entry is "All themes"
     }
 }
 

@@ -99,6 +99,12 @@ Not possible: chess.com's own videos, lessons, bots and artwork (copyright), and
 - [x] [Light] Other piece sets (two more flat ones of our own, two more 3D ones from Staunton-Pieces).
 - [x] [Claude] A few famous master games to play through (six classics, `chess-gui/data/famous-games.pgn`).
 
+### Phase 10 — Attack and defence lessons ✅
+The owner does not want to play games here: tutorials to learn from and review in free time come first.
+- [x] [Claude] Lessons as text (9 attack, 8 defence): explained positions, then questions; the engine checks every move.
+- [x] [Claude] Finished lessons come back for review with the same schedule as openings (`ReviewLog` in `line_log.rs`).
+- [x] [Claude] Learn page that opens first; the menu starts with the courses, Play is last. Lessons link to puzzles.
+
 ### Small extras (any time)
 - [x] [Light] Game-over overlay in the GUI.
 - [x] [Light] Use SAN in the normal game's move list (`Position::to_san`).
@@ -151,3 +157,4 @@ Checked at the source on 2026-12-26. The repository is public, so anything bundl
 2026-12-26 | claude-opus-5-6 | extras | Game-over overlay, piece sets (ui/pieces.slint, settings file version 2, version 1 still read). A whole Puzzle Rush played in the real window.
 2026-12-26 | claude-opus-5-6 | extras | New crate chess-trainer (controller, trainer, line_log, progress_file, save moved from chess-gui). Learn mode in the terminal on top of it, tested with TestBackend only.
 2026-12-26 | claude-opus-5-6 | extras | Vienna, Four Knights, Scotch; 1.e3 and 1.Nf3 as Black: 18 openings, 80 lines. Every taught move of the whole book checked with Stockfish at depth 16; it corrected two of the new ones.
+2026-12-26 | claude-opus-5-6 | 10 | Attack and defence lessons, Learn page, new menu order. LineLog is now an alias of the generic ReviewLog (training.txt unchanged). Checked in the real window.

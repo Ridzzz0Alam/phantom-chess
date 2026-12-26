@@ -30,9 +30,16 @@ pub(super) fn connect(ui: &MainWindow, state: &Shared) {
     panel.on_line_chosen(with_index(ui, state, Trainer::study));
 }
 
-/// Enters Learn mode, loading the book and the results the first time. Later
-/// visits resume where the learner left off.
-fn open(st: &mut State) {
+/// Enters Learn mode. Later visits resume where the learner left off.
+pub(super) fn open(st: &mut State) {
+    load(st);
+    if st.trainer.is_some() {
+        st.screen = Screen::Learn;
+    }
+}
+
+/// Loads the book and the results, unless that was done before.
+pub(super) fn load(st: &mut State) {
     let now = since_1970();
     if st.trainer.is_none() {
         let seed = now.as_secs() ^ u64::from(now.subsec_nanos()) << 20;
@@ -44,7 +51,6 @@ fn open(st: &mut State) {
     }
     if let Some(trainer) = &mut st.trainer {
         trainer.set_now(now.as_secs());
-        st.screen = Screen::Learn;
     }
 }
 

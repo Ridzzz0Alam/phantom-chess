@@ -1,0 +1,162 @@
+// The first page: what to learn next. Rust fills the Home global (bridge/home.rs).
+
+import { MainButton, Pressable, Theme } from "widgets.slint";
+import { Drills } from "drills.slint";
+import { Games } from "games.slint";
+import { Learn } from "learn.slint";
+import { Lessons } from "lessons.slint";
+import { Puzzles } from "puzzles.slint";
+
+export struct Course { done: int, all: int }
+
+export global Home {
+    in property <string> next-title;   // "Attack: The fork", or "" when all are finished
+    in property <bool> started;        // at least one lesson was finished
+    in property <string> due;          // "2 lessons and 1 opening line", or ""
+    in property <Course> openings;
+    in property <Course> attack;
+    in property <Course> defence;
+    in property <string> warning;
+
+    callback open();
+    callback go-on();
+    callback review();
+}
+
+component Banner inherits Rectangle {
+    in property <string> small;
+    in property <string> large;
+    in property <string> button;
+    callback clicked();
+    height: 84px;
+    border-radius: 8px;
+    background: Theme.card;
+    HorizontalLayout {
+        padding: 16px;
+        spacing: 12px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text { text: root.small; color: Theme.muted; font-size: 13px; font-weight: 600; }
+            Text { text: root.large; color: Theme.text; font-size: 20px; font-weight: 800; overflow: elide; }
+        }
+        MainButton { width: 170px; text: root.button; clicked => { root.clicked(); } }
+    }
+}
+
+component CourseCard inherits Pressable {
+    in property <image> icon;
+    in property <string> about;
+    in property <string> unit;
+    in property <Course> course;
+    horizontal-stretch: 1;
+    preferred-width: 200px;
+    height: 216px;
+    border-radius: 8px;
+    background: root.hover ? #33312e : Theme.card;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 10px;
+            Image { width: 40px; height: 40px; source: root.icon; }
+            Text { text: root.text; color: Theme.text; font-size: 20px; font-weight: 800; vertical-alignment: center; }
+        }
+        Text { vertical-stretch: 1; text: root.about; color: Theme.muted; font-size: 14px; wrap: word-wrap; }
+        Text { text: root.course.done + " of " + root.course.all + " " + root.unit; color: Theme.text; font-size: 13px; font-weight: 700; }
+        Rectangle {
+            height: 7px;
+            border-radius: 3.5px;
+            background: Theme.raised;
+            Rectangle {
+                x: 0;
+                width: parent.width * root.course.done / max(1, root.course.all);
+                border-radius: 3.5px;
+                background: #81b64c;
+            }
+        }
+    }
+}
+
+component SmallCard inherits Pressable {
+    in property <image> icon;
+    in property <string> about;
+    horizontal-stretch: 1;
+    preferred-width: 200px;
+    height: 62px;
+    border-radius: 8px;
+    background: root.hover ? #33312e : Theme.card;
+    Image { x: 14px; width: 30px; height: 30px; source: root.icon; }
+    Text { x: 54px; y: 12px; text: root.text; color: Theme.text; font-size: 15px; font-weight: 700; }
+    Text { x: 54px; y: 33px; width: parent.width - 62px; text: root.about; color: Theme.muted; font-size: 12px; overflow: elide; }
+}
+
+export component HomePage inherits VerticalLayout {
+    padding: 20px;
+    spacing: 12px;
+    alignment: start;
+    Text { text: "What do you want to learn?"; color: Theme.text; font-size: 24px; font-weight: 800; }
+    if Home.warning != "": Text { text: Home.warning; wrap: word-wrap; color: #ff9a6b; }
+    if Home.next-title != "": Banner {
+        small: Home.started ? "Your next lesson" : "Start here";
+        large: Home.next-title;
+        button: Home.started ? "Continue" : "Start";
+        clicked => { Home.go-on(); }
+    }
+    if Home.due != "": Banner {
+        small: "Ready to review, so that you do not forget them";
+        large: Home.due;
+        button: "Review";
+        clicked => { Home.review(); }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        CourseCard {
+            text: "Openings";
+            icon: @image-url("images/flat/icon-openings.svg");
+            about: "How to begin a game, move by move, against what players at your level really do.";
+            unit: "lines learned";
+            course: Home.openings;
+            clicked => { Learn.open(); }
+        }
+        CourseCard {
+            text: "Attack";
+            icon: @image-url("images/flat/icon-attack.svg");
+            about: "How to win pieces and give checkmate: forks, pins, the back rank and more.";
+            unit: "lessons finished";
+            course: Home.attack;
+            clicked => { Lessons.open(true); }
+        }
+        CourseCard {
+            text: "Defence";
+            icon: @image-url("images/flat/icon-defence.svg");
+            about: "How to see threats in time, protect your king and save bad positions.";
+            unit: "lessons finished";
+            course: Home.defence;
+            clicked => { Lessons.open(false); }
+        }
+    }
+    Text { text: "Practise"; color: Theme.text; font-size: 16px; font-weight: 800; }
+    HorizontalLayout {
+        spacing: 12px;
+        SmallCard {
+            text: "Puzzles";
+            icon: @image-url("images/flat/icon-puzzles.svg");
+            about: "Find the winning move";
+            clicked => { Puzzles.open(); }
+        }
+        SmallCard {
+            text: "Endgames";
+            icon: @image-url("images/flat/icon-endgames.svg");
+            about: "Win with few pieces left";
+            clicked => { Drills.open(); }
+        }
+        SmallCard {
+            text: "My games";
+            icon: @image-url("images/flat/icon-games.svg");
+            about: "See your own mistakes";
+            clicked => { Games.open(); }
+        }
+    }
+}

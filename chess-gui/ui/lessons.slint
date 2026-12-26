@@ -1,0 +1,94 @@
+// The card for attack and defence lessons. Rust fills the Lessons global and handles
+// its callbacks (bridge/lessons.rs).
+
+import { ComboBox } from "std-widgets.slint";
+import { MainButton, PlainButton, Card, CardBody, CardFooter, Coach, Theme } from "widgets.slint";
+
+export global Lessons {
+    in property <bool> attack: true;   // or defence
+    in property <[string]> titles;
+    in-out property <int> current;
+    in property <string> idea;
+    in property <string> message;
+    in property <string> warning;      // problem with the results file, or ""
+    in property <int> step;
+    in property <int> steps;
+    in property <bool> asking;
+    in property <bool> finished;
+    in property <bool> reviewing;
+    in property <int> due;
+    in property <bool> has-puzzles;
+
+    callback open(bool);               // true = attack
+    callback chosen(int);
+    callback next();
+    callback back();
+    callback hint();
+    callback restart();
+    callback next-lesson();
+    callback puzzles();
+}
+
+export component LessonPanel inherits Card {
+    title: Lessons.attack ? "Attack" : "Defence";
+    icon: Lessons.attack ? @image-url("images/flat/icon-attack.svg") : @image-url("images/flat/icon-defence.svg");
+
+    CardBody {
+        alignment: start;
+        if Lessons.warning != "": Text {
+            text: Lessons.warning;
+            wrap: word-wrap;
+            color: #ff9a6b;
+        }
+        ComboBox {
+            model: Lessons.titles;
+            current-index <=> Lessons.current;
+            selected => { Lessons.chosen(self.current-index); }
+        }
+        // The last page needs the room.
+        if !Lessons.finished: Text { text: Lessons.idea; wrap: word-wrap; color: Theme.muted; font-size: 13px; }
+        HorizontalLayout {
+            Text {
+                text: Lessons.asking ? "Your move!" : Lessons.reviewing ? "Review" : "";
+                color: #a3d160;
+                font-weight: 700;
+            }
+            Text {
+                text: "Step " + Lessons.step + " of " + Lessons.steps;
+                color: Theme.muted;
+                font-size: 12px;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+            }
+        }
+        Rectangle {
+            height: 5px;
+            border-radius: 2.5px;
+            background: Theme.raised;
+            Rectangle {
+                x: 0;
+                width: parent.width * Lessons.step / max(1, Lessons.steps);
+                border-radius: 2.5px;
+                background: #5d9948;
+            }
+        }
+        Coach {
+            picture: Lessons.attack ? @image-url("images/flat/white-knight.svg") : @image-url("images/flat/white-rook.svg");
+            message: Lessons.message;
+            min-bubble-height: 170px;
+        }
+    }
+    CardFooter {
+        HorizontalLayout {
+            spacing: 8px;
+            PlainButton { text: "‹  Back"; enabled: Lessons.step > 1; clicked => { Lessons.back(); } }
+            if !(Lessons.finished && Lessons.has-puzzles): PlainButton { text: "Start again"; clicked => { Lessons.restart(); } }
+            if Lessons.finished && Lessons.has-puzzles: PlainButton { text: "Puzzles on this"; clicked => { Lessons.puzzles(); } }
+        }
+        if Lessons.asking: PlainButton { height: 52px; text: "Hint"; clicked => { Lessons.hint(); } }
+        if !Lessons.asking: MainButton {
+            text: !Lessons.finished ? "Next" : Lessons.reviewing && Lessons.due > 0 ? "Next review" : "Next lesson";
+            clicked => { if Lessons.finished { Lessons.next-lesson(); } else { Lessons.next(); } }
+        }
+    }
+}

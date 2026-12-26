@@ -7,14 +7,16 @@ use crate::bots::bot;
 /// Copies the controller's state into the window's properties and models.
 pub(super) fn refresh(ui: &MainWindow, st: &State) {
     let trainer = st.trainer.as_ref().filter(|_| st.screen == Screen::Learn);
+    let teacher = st.teacher.as_ref().filter(|_| st.screen == Screen::Lesson);
     let puzzles = st.puzzles.as_ref().filter(|_| st.screen == Screen::Puzzles);
     let drills = st.drills.as_ref().filter(|_| st.screen == Screen::Drills);
     let rush = st.rush.as_ref().filter(|_| st.screen == Screen::Rush);
     let desk = st.games.as_ref().filter(|_| st.screen == Screen::Games);
     let review = desk.map(|d| &d.review);
     let shown = match st.screen {
-        Screen::Game | Screen::Progress => None,
+        Screen::Home | Screen::Game | Screen::Progress => None,
         Screen::Learn => trainer.map(|t| (t.squares(), t.move_list(), t.last_move())),
+        Screen::Lesson => teacher.map(|t| (t.squares(), Vec::new(), t.last_move())),
         Screen::Puzzles => puzzles.map(|p| (p.squares(), p.move_list(), p.last_move())),
         Screen::Rush => rush.map(|r| (r.squares(), Vec::new(), r.last_move())),
         Screen::Drills => drills.map(|d| (d.squares(), d.move_list(), d.last_move())),
@@ -49,6 +51,7 @@ pub(super) fn refresh(ui: &MainWindow, st: &State) {
         .map(|v| SquareData {
             slide_cols: slide.filter(|s| s.0 == v.square).map_or(0, |s| s.1),
             slide_rows: slide.filter(|s| s.0 == v.square).map_or(0, |s| s.2),
+            marked: teacher.is_some_and(|t| t.marks().contains(&v.square)),
             ..square_data(v)
         })
         .collect();
@@ -58,6 +61,14 @@ pub(super) fn refresh(ui: &MainWindow, st: &State) {
     ui.set_learning(trainer.is_some());
     if let Some(t) = trainer {
         learn::show(ui, t);
+    }
+    ui.set_home(st.screen == Screen::Home);
+    if st.screen == Screen::Home {
+        home::show(ui, st);
+    }
+    ui.set_lesson(teacher.is_some());
+    if let Some(t) = teacher {
+        lessons::show(ui, t);
     }
     ui.set_puzzling(puzzles.is_some());
     if let Some(p) = puzzles {
@@ -81,7 +92,8 @@ pub(super) fn refresh(ui: &MainWindow, st: &State) {
     ui.set_status(st.ctl.status().into());
     ui.set_promoting(match st.screen {
         Screen::Game => st.ctl.promotion_pending(),
-        Screen::Learn | Screen::Games | Screen::Progress => false, // never wait for a promotion
+        // These never wait for a promotion.
+        Screen::Home | Screen::Learn | Screen::Lesson | Screen::Games | Screen::Progress => false,
         Screen::Puzzles => puzzles.is_some_and(PuzzleTrainer::promotion_pending),
         Screen::Rush => rush.is_some_and(Rush::promotion_pending),
         Screen::Drills => drills.is_some_and(DrillTrainer::promotion_pending),
@@ -91,7 +103,8 @@ pub(super) fn refresh(ui: &MainWindow, st: &State) {
         Screen::Rush => rush.map(Rush::solver),
         Screen::Drills => Some(Color::White), // the player's side
         Screen::Games => review.and_then(GameReview::side_to_move),
-        Screen::Game | Screen::Learn | Screen::Progress => {
+        Screen::Lesson => teacher.and_then(Teacher::side_to_move),
+        Screen::Home | Screen::Game | Screen::Learn | Screen::Progress => {
             st.ctl.game().and_then(AnyGame::side_to_move)
         }
     };
@@ -192,6 +205,7 @@ pub(super) fn square_data(v: &SquareView) -> SquareData {
         target: v.target,
         last_move: v.last_move,
         check: v.check,
+        marked: false,
         file_label: label(v.file_label),
         rank_label: label(v.rank_label),
         slide_cols: 0,

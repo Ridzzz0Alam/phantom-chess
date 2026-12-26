@@ -63,6 +63,8 @@ Before saying a task is done, **all four must pass**: build, test, clippy, fmt.
 | Puzzles: text, parser; picking script | `chess-core/data/puzzles.txt` (generated), `chess-core/src/puzzle.rs`; `scripts/pick-puzzles.sh` |
 | Learn mode logic; reviews; results file | `chess-trainer/src/trainer.rs`; `chess-trainer/src/trainer/review.rs`; `chess-trainer/src/line_log.rs` |
 | Board that takes clicks; GUI's FEN saves | `chess-trainer/src/controller.rs`; `chess-trainer/src/save.rs` |
+| Attack and defence lessons: text; logic, parser; screen | `chess-gui/data/lessons.txt`; `chess-gui/src/lessons.rs`, `chess-gui/src/lessons/text.rs`; `chess-gui/ui/lessons.slint`, `chess-gui/src/bridge/lessons.rs` |
+| Learn page (opens first) | `chess-gui/ui/home.slint`, `chess-gui/src/bridge/home.rs` |
 | Learn mode in the terminal | `chess-tui/src/learn.rs`, `chess-tui/src/ui/lesson.rs` |
 | Stockfish (optional, UCI) | `chess-gui/src/uci.rs`, used by `chess-gui/src/ai_worker.rs` and `chess-gui/src/bridge/games.rs` |
 | Piece sets | `chess-gui/ui/pieces.slint`; flat ones drawn by `scripts/draw-pieces.sh` |

@@ -22,6 +22,12 @@ impl Trainer {
         (0..lines).filter(|&l| self.learned(opening, l)).count()
     }
 
+    /// How many lines are learned, and how many there are, in all openings together.
+    pub fn learned_total(&self) -> (usize, usize) {
+        let learned = (0..self.book.len()).map(|o| self.learned_in(o)).sum();
+        (learned, self.book.iter().map(|o| o.lines.len()).sum())
+    }
+
     /// How many lines are due for review, in all openings together.
     pub fn due_count(&self) -> usize {
         self.due().len()

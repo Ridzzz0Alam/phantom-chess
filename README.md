@@ -39,6 +39,7 @@ arrows/hjkl move · Enter select · : type move · u undo · ? help · q quit
 - [Quick start](#quick-start)
 - [Controls](#controls)
 - [Graphical UI](#graphical-ui)
+- [Attack and defence lessons](#attack-and-defence-lessons)
 - [Learn mode](#learn-mode)
 - [Puzzles](#puzzles)
 - [Computer opponent](#computer-opponent)
@@ -96,7 +97,7 @@ Every rejected move or bad input is explained in the status bar, e.g. *"e2e5 is 
 ## Graphical UI
 
 The GUI (`chess-gui`, Assignment 2) is written with [Slint](https://slint.dev). Its layout follows chess.com: a menu on
-the left (**Play**, **Puzzles**, **Rush**, **Learn**, **Endgames**, **Games**, **Progress**), the board in the middle, and one card with everything for that screen.
+the left (**Learn**, **Openings**, **Attack**, **Defence**, **Endgames**, **Puzzles**, **Rush**, **My games**, **Progress**, **Play**), the board in the middle, and one card with everything for that screen.
 - **2D or 3D board**: a flat board in the style of chess.com in four colours, or a rendered 3D set. The entries at the
   bottom of the menu switch board, colour, **pieces** (three flat and three 3D sets) and **sound**. The choices are remembered. Pieces slide when they move.
 - **Click** a piece to select it; dots mark empty target squares and rings (frames in 3D) mark captures. Click a target to move,
@@ -119,9 +120,26 @@ window). It keeps the game as `Option<AnyGame>` and [`take()`s it into `play`](c
 exactly like the TUI. [`bridge.rs`](chess-gui/src/bridge.rs) only copies the controller's state into Slint models
 and turns clicks into controller calls.
 
+## Attack and defence lessons
+
+The GUI opens on **Learn**: your next lesson, what is due for review, and your progress in **Openings**, **Attack** and **Defence**.
+
+![The Learn page](docs/screenshots/gui-home.png)
+
+There are 9 attack lessons (free pieces, forks, pins, skewers, back-rank mate…) and 8 defence lessons (seeing threats, the
+four-move checkmate, pins, checks, saving a draw…). Each explains an idea on the board and then asks you to find the
+moves. Tempting mistakes are explained and taken back, and **Hint** shows first the piece, then the move.
+- A finished lesson gets a ✓ and comes back for **Review** after 1, 2, 4… 64 days, with its questions only. A mistake or hint
+  brings it back the next day.
+- **Puzzles on this**, after a lesson, opens puzzles with the same idea.
+- Results are in `saves/lessons.txt`. The lessons are a plain text file, [`lessons.txt`](chess-gui/data/lessons.txt), and the
+  engine checks every move in them (slow test).
+
+![An attack lesson](docs/screenshots/gui-lesson.png)
+
 ## Learn mode
 
-Choose **Learn** in the GUI's menu, or press `L` in the terminal version, to train the openings that players rated under 1000 really meet. Your current
+Choose **Openings** in the GUI's menu, or press `L` in the terminal version, to train the openings that players rated under 1000 really meet. Your current
 game is kept; **Play** returns to it.
 - **Study**: choose an opening and a line, then step through it with **Next** / **Back**. Each of your moves is explained.
 - **Practise**: play the moves from memory. A simulated opponent chooses its replies as often as real players do.
@@ -308,10 +326,10 @@ Four doc tests prove that wrong code is rejected. Run them with `cargo test -p c
 | **Phantom type parameters** | [`Game<S>` with `PhantomData<S>`](chess-core/src/game.rs#L86), [sealed `Side` trait](chess-core/src/game.rs#L40), [`play` consumes `self`](chess-core/src/game.rs#L215), [`compile_fail` proof](chess-core/src/game.rs#L195), [`AnyGame` boundary](chess-core/src/game/any_game.rs#L19) |
 | **TryFrom / TryInto** | [`Square: TryFrom<&str>`](chess-core/src/square.rs#L81) (`"e4"`), [`Square: TryFrom<u8>`](chess-core/src/square.rs#L106), [`Move: TryFrom<&str>`](chess-core/src/mv.rs#L52) (`"e7e8q"`), [`PieceKind: TryFrom<char>`](chess-core/src/piece.rs#L67), [`Piece: TryFrom<char>`](chess-core/src/piece.rs#L143), [`Position: TryFrom<&str>`](chess-core/src/fen.rs#L28) (FEN), [`text.try_into()?` in the TUI](chess-tui/src/prompt.rs#L69) |
 | **Error handling** | Hand-written [`ParseError`](chess-core/src/error.rs#L10), [`FenError`](chess-core/src/error.rs#L35), [`MoveError`](chess-core/src/error.rs#L84) with `Display` + `std::error::Error`; [`From<ParseError> for FenError`](chess-core/src/error.rs#L72) so [`Piece::try_from(c)?`](chess-core/src/fen.rs#L140) works inside FEN parsing; the TUI's [`AppError`](chess-tui/src/error.rs#L9) wraps `io::Error` + all engine errors via [`From`](chess-tui/src/error.rs#L55); [`run_command`](chess-tui/src/prompt.rs#L63) uses `?` throughout; the GUI's [`SaveError`](chess-trainer/src/save.rs#L14) does the same with [`From<io::Error>`](chess-trainer/src/save.rs#L37) |
-| **Closures / higher-order functions** | Legal moves = [pseudo-legal moves filtered by a closure](chess-core/src/movegen.rs#L107); [iterator pipeline for knight/king moves](chess-core/src/movegen.rs#L179); [promotion-expanding closure](chess-core/src/movegen.rs#L213); key bindings are a [table of boxed closures](chess-tui/src/input.rs#L14) built by the HOF [`move_cursor` that returns a closure](chess-tui/src/input.rs#L44); the help screen is [generated from that table](chess-tui/src/ui.rs#L332); the app's [`update` takes a closure](chess-tui/src/app.rs#L140) to move the game in and out of `Option`; the AI's [`search_with`](chess-core/src/ai.rs#L67) takes a progress callback; [MVV-LVA ordering](chess-core/src/ai.rs#L253) sorts by a closure key; the GUI wraps controller methods into Slint callbacks with the HOFs [`action`](chess-gui/src/bridge.rs#L272) and [`with_name`](chess-gui/src/bridge.rs#L282) |
+| **Closures / higher-order functions** | Legal moves = [pseudo-legal moves filtered by a closure](chess-core/src/movegen.rs#L107); [iterator pipeline for knight/king moves](chess-core/src/movegen.rs#L179); [promotion-expanding closure](chess-core/src/movegen.rs#L213); key bindings are a [table of boxed closures](chess-tui/src/input.rs#L14) built by the HOF [`move_cursor` that returns a closure](chess-tui/src/input.rs#L44); the help screen is [generated from that table](chess-tui/src/ui.rs#L332); the app's [`update` takes a closure](chess-tui/src/app.rs#L140) to move the game in and out of `Option`; the AI's [`search_with`](chess-core/src/ai.rs#L67) takes a progress callback; [MVV-LVA ordering](chess-core/src/ai.rs#L253) sorts by a closure key; the GUI wraps controller methods into Slint callbacks with the HOFs [`action`](chess-gui/src/bridge.rs#L287) and [`with_name`](chess-gui/src/bridge.rs#L297) |
 | **`macro_rules!`** (Assignment 2) | [`sq!(e4)`](chess-core/src/macros.rs#L24): a `Square` literal checked at compile time ([`sq!(z9)` fails to build](chess-core/src/macros.rs#L20)), built on the [`const fn` parser](chess-core/src/square.rs#L93) and [used in the TUI](chess-tui/src/app.rs#L54); [`perft_tests!`](chess-core/src/macros.rs#L49) generates [one `#[test]` per perft line](chess-core/tests/perft.rs#L15) (with `#[ignore]` passed through); [`pst!`](chess-core/src/macros.rs#L92) writes 8×8 piece-square tables rank 8 on top, converted by a [`const fn`](chess-core/src/macros.rs#L101) and [used for the AI's evaluation](chess-core/src/ai/eval.rs#L27) |
 | **`Arc` / shared-state concurrency** (Assignment 2) | The AI worker shares [`Arc<Mutex<SearchInfo>>`](chess-gui/src/ai_worker.rs#L58) (live progress) and an [`Arc<AtomicBool>` stop flag](chess-gui/src/ai_worker.rs#L59) with the GUI thread; the progress is [cloned into the thread](chess-gui/src/ai_worker.rs#L74) and each request gets [its own flag](chess-gui/src/ai_worker.rs#L146); the search [polls the flag](chess-core/src/ai.rs#L121); the GUI reads progress with a [non-blocking `try_lock`](chess-gui/src/ai_worker.rs#L169); the worker [joins on drop](chess-gui/src/ai_worker.rs#L178). A [core test](chess-core/src/ai.rs#L324) stops a search from another thread through an `Arc` |
-| **`while let`** (Assignment 2) | The worker's message loop [`while let Ok(req) = request_rx.recv()`](chess-gui/src/ai_worker.rs#L79) runs until the GUI drops its sender; the GUI drains replies with [`while let Some(reply) = self.worker.try_reply()`](chess-gui/src/bridge.rs#L113); the TUI's [undo everything](chess-tui/src/app.rs#L308) |
+| **`while let`** (Assignment 2) | The worker's message loop [`while let Ok(req) = request_rx.recv()`](chess-gui/src/ai_worker.rs#L79) runs until the GUI drops its sender; the GUI drains replies with [`while let Some(reply) = self.worker.try_reply()`](chess-gui/src/bridge.rs#L123); the TUI's [undo everything](chess-tui/src/app.rs#L308) |
 
 Not required, but used: `Rc<RefCell<…>>` for the GUI's single-threaded shared state, `mpsc` channels,
 `HashMap` for repetition counts, `std::hash` for position keys, `#[must_use]`, `#[expect(lint, reason)]`,
@@ -353,6 +371,8 @@ phantom-chess/                Cargo workspace
     ├── ui/boards.slint       the 3D and 2D boards
     ├── ui/pieces.slint       the piece sets
     ├── ui/play.slint learn.slint puzzles.slint rush.slint drills.slint games.slint   one card per screen
+    ├── ui/home.slint lessons.slint   the Learn page; attack and defence lessons
+    ├── data/lessons.txt     the lessons
     ├── ui/stats.slint       the progress page with its charts
     ├── data/famous-games.pgn   six classics with remarks
     ├── ui/widgets.slint     buttons, cards, speech bubble, move table
@@ -370,6 +390,8 @@ phantom-chess/                Cargo workspace
               uci.rs          runs Stockfish, if the player has it
               sounds.rs       generated sounds and their thread (rodio)
               bridge/{rush,drills,overview,settings}.rs their callbacks
+              lessons.rs      attack and defence lessons, no Slint (lessons/text.rs reads lessons.txt)
+              bridge/{home,lessons}.rs callbacks of the Learn page and the lessons
               bridge/learn.rs Learn mode panel callbacks
               puzzles.rs      puzzle trainer state, no Slint (unit-tested)
               puzzles/pick.rs which puzzle comes next
@@ -464,6 +486,8 @@ cargo fmt --all -- --check
 - **Learn mode** ([`trainer_tests.rs`](chess-trainer/src/trainer_tests.rs), [`line_log_tests.rs`](chess-trainer/src/line_log_tests.rs)):
   every line can be practised to the end; wrong moves, illegal moves, hints and the opponent's choice of lines; review
   dates, mixed reviews, progress after reopening, and damaged or cut-off files.
+- **Lessons** ([`text_tests.rs`](chess-gui/src/lessons/text_tests.rs), [`lessons_tests.rs`](chess-gui/src/lessons_tests.rs)): every
+  lesson can be finished, wrong moves are taken back, reviews ask only the questions, and (slow test) the engine agrees with the moves.
 - **Puzzles** ([`tests/puzzles.rs`](chess-core/tests/puzzles.rs), [`puzzles_tests.rs`](chess-gui/src/puzzles_tests.rs),
   [`puzzle_log_tests.rs`](chess-gui/src/puzzle_log_tests.rs)): every solution is legal and every mate is mate; hints, promotion,
   other checkmates, reviews and filters; a cut-off or damaged results file is always noticed and kept.

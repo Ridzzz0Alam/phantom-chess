@@ -30,7 +30,7 @@ export global Look {
     callback toggle-sound();
 }
 
-component Pressable inherits Rectangle {
+export component Pressable inherits Rectangle {
     in property <string> text;
     in property <bool> enabled: true;
     out property <bool> hover: touch.has-hover;
@@ -92,7 +92,7 @@ export component PlainButton inherits Pressable {
 export component MenuItem inherits Pressable {
     in property <image> icon;
     in property <bool> current;
-    height: 40px;
+    height: root.icon.width > 0 ? 36px : 30px;
     background: root.current ? Theme.raised : root.hover ? #33312e : transparent;
     if root.icon.width > 0: Image {
         x: 12px;

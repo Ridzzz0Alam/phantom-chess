@@ -5,9 +5,13 @@
 > right now* and *what to do next*. Update the "Current state" and "Next steps" sections at the end
 > of every session.
 
-_Last updated: 2026-12-26 (session 7: Phases 6 to 9 and all extras)_
+_Last updated: 2026-12-26 (session 8: attack and defence lessons)_
 
 ## Current state
+- **Phase 10 is done** (committed and pushed to `main`): 17 attack and defence lessons and a Learn page that opens first. The owner does not
+  want to play games here; tutorials to learn from and review come first. Results are in `saves/lessons.txt`.
+- New lessons only need text in `chess-gui/data/lessons.txt`; then run `cargo test -p chess-gui --release lessons -- --ignored`
+  (about a minute): the engine reports bad answers and good moves the lesson would reject.
 - **The university project is finished and graded.** The project is now the owner's personal chess trainer;
   the roadmap is the new PLAN.md. The idea of replacing chess with a space shooter (PLAN2.md) is dropped.
 - **Phase 1 (Learn openings) is done** in the GUI and the terminal: 18 openings, 80 lines, study and practice modes.
@@ -28,7 +32,7 @@ _Last updated: 2026-12-26 (session 7: Phases 6 to 9 and all extras)_
   still works there.
 - New files in `saves/`: `endgames.txt`, `rush.txt`, `games.txt`, `settings.txt`. An older version of the app cannot read a
   `puzzles.txt` written by this one (new `day` and `rush` rows); it would move it aside.
-- The GUI follows chess.com's layout: menu (Play / Puzzles / Rush / Learn / Endgames / Games / Progress), board with player rows, one card per screen.
+- The GUI follows chess.com's layout: menu (Learn / Openings / Attack / Defence / Endgames / Puzzles / Rush / My games / Progress / Play), board with player rows, one card per screen.
   Shared widgets and colours are in `ui/widgets.slint`. Flat board by default, 3D from the menu; always dark.
 - Session 5's work (puzzles, new window) is committed and pushed to `main`. Session 6's work
   (saved opening progress, Phase 4, Phase 5) is too.
@@ -40,8 +44,7 @@ _Last updated: 2026-12-26 (session 7: Phases 6 to 9 and all extras)_
 - `cargo run -p chess-tui` for the terminal version (press `L` for Learn mode). Press `?` for keys.
 
 ## Next steps
-1. **Owner:** use Learn, "Due today" and the puzzles for a few days, and note
-   anything confusing.
+1. **Owner:** go through the attack and defence lessons for a few days, and note anything confusing, too easy or missing.
 2. **Owner:** open a real PGN download from chess.com in Games; report any game or explanation that looks wrong.
 3. **Owner:** play a few games against the coach; note warnings that come too often, too late or not at all.
 4. **Not tried in the real window yet:** playing the rook, escort, opposition and corner drills to the end;
@@ -75,6 +78,7 @@ _Last updated: 2026-12-26 (session 7: Phases 6 to 9 and all extras)_
 - **2026-12-26 (session 7)**: Phase 5 committed. Phases 6 to 9 built. New dependency `rodio` (sound; on Linux it needs the
   ALSA development package to build).
 - **2026-12-26 (session 7, second part)**: Phases 6 to 9 committed. Then the rest of PLAN.md, see its Progress Log.
+- **2026-12-26 (session 8)**: Phase 10: `lessons.rs`, `lessons/text.rs`, `data/lessons.txt`, `bridge/{home,lessons}.rs`, `ui/{home,lessons}.slint`.
 
 ## Decisions worth remembering
 - Only Stockfish may call a move brilliant: the built-in engine calls real sacrifices blunders.

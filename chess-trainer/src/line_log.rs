@@ -11,14 +11,16 @@
 //! After the side and moves: the latest result, all runs, clean runs, the wait in
 //! days, when the line is due and when it was last practised (Unix times).
 //! A line is known by its moves, so renaming it in the book keeps its progress.
+//!
+//! [`ReviewLog`] is the general form: other lessons keep their results the same way.
 
 use crate::progress_file::{Progress, ProgressFile, due_after};
 use chess_core::Color;
 use chess_core::book::Line;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
+use std::marker::PhantomData;
 
-const HEADER: &str = "phantom-chess openings 1";
 /// The wait stops doubling here, so no line disappears for good.
 const LONGEST_WAIT_DAYS: u32 = 64;
 
@@ -39,11 +41,41 @@ pub struct LineRecord {
     pub last: u64,
 }
 
-/// Results of all lines practised so far, by [`key`].
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct LineLog {
-    records: BTreeMap<String, LineRecord>,
+/// What a [`ReviewLog`] is about. Only a marker, so that results of different kinds
+/// cannot be mixed up.
+pub trait Subject: Default {
+    /// First line of the file.
+    const HEADER: &str;
+    /// See [`Progress::WHAT`].
+    const WHAT: &str;
+    /// Whether `key` can name something of this kind.
+    fn valid(key: &str) -> bool;
 }
+
+/// Marks results of opening lines.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Openings;
+
+impl Subject for Openings {
+    const HEADER: &str = "phantom-chess openings 1";
+    const WHAT: &str = "opening";
+
+    fn valid(key: &str) -> bool {
+        key.strip_prefix("white:")
+            .or_else(|| key.strip_prefix("black:"))
+            .is_some_and(|moves| !moves.is_empty())
+    }
+}
+
+/// Results of everything practised so far, by name.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ReviewLog<S> {
+    records: BTreeMap<String, LineRecord>,
+    subject: PhantomData<S>,
+}
+
+/// Results of the opening lines, by [`key`].
+pub type LineLog = ReviewLog<Openings>;
 
 /// A [`LineLog`] together with the file it is kept in.
 pub type LineFile = ProgressFile<LineLog>;
@@ -58,7 +90,7 @@ pub fn key(side: Color, line: &Line) -> String {
     format!("{side}:{}", moves.join(","))
 }
 
-impl LineLog {
+impl<S> ReviewLog<S> {
     /// The results of a line, if it was ever practised.
     pub fn get(&self, key: &str) -> Option<&LineRecord> {
         self.records.get(key)
@@ -90,11 +122,11 @@ impl LineLog {
     }
 }
 
-impl Progress for LineLog {
-    const WHAT: &str = "opening";
+impl<S: Subject> Progress for ReviewLog<S> {
+    const WHAT: &str = S::WHAT;
 
     fn to_text(&self) -> String {
-        let mut text = format!("{HEADER}\n");
+        let mut text = format!("{}\n", S::HEADER);
         for (key, r) in &self.records {
             let result = if r.learned { "clean" } else { "missed" };
             let _ = writeln!(
@@ -107,9 +139,9 @@ impl Progress for LineLog {
         text
     }
 
-    fn parse(text: &str) -> Result<LineLog, usize> {
+    fn parse(text: &str) -> Result<ReviewLog<S>, usize> {
         let rows: Vec<&str> = text.lines().collect();
-        if rows.first() != Some(&HEADER) {
+        if rows.first() != Some(&S::HEADER) {
             return Err(1);
         }
         let mut records = BTreeMap::new();
@@ -117,12 +149,17 @@ impl Progress for LineLog {
             if let Some(count) = row.strip_prefix("end ") {
                 let complete = count.parse() == Ok(records.len()) && i + 1 == rows.len();
                 return if complete {
-                    Ok(LineLog { records })
+                    Ok(ReviewLog {
+                        records,
+                        subject: PhantomData,
+                    })
                 } else {
                     Err(i + 1)
                 };
             }
-            let (key, record) = parse_record(row).ok_or(i + 1)?;
+            let (key, record) = parse_record(row)
+                .filter(|(key, _)| S::valid(key))
+                .ok_or(i + 1)?;
             if records.insert(key.to_string(), record).is_some() {
                 return Err(i + 1); // the same line twice
             }
@@ -136,9 +173,6 @@ fn parse_record(row: &str) -> Option<(&str, LineRecord)> {
     let [key, result, runs, clean_runs, wait_days, due, last] = fields[..] else {
         return None;
     };
-    let moves = key
-        .strip_prefix("white:")
-        .or_else(|| key.strip_prefix("black:"))?;
     let record = LineRecord {
         learned: match result {
             "clean" => true,
@@ -151,8 +185,7 @@ fn parse_record(row: &str) -> Option<(&str, LineRecord)> {
         due: due.parse().ok()?,
         last: last.parse().ok()?,
     };
-    let sensible = !moves.is_empty()
-        && record.clean_runs <= record.runs
+    let sensible = record.clean_runs <= record.runs
         && record.runs > 0
         && (record.clean_runs > 0 || !record.learned)
         && record.wait_days.is_power_of_two()

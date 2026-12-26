@@ -11,6 +11,7 @@ mod drill_log;
 mod drills;
 mod game_log;
 mod games;
+mod lessons;
 mod overview;
 mod own_puzzles;
 mod puzzle_log;
