@@ -192,8 +192,9 @@ impl Controller {
         match game.play(mv) {
             Ok(next) => {
                 self.game = Some(next);
+                let san = snapshot.position().to_san(mv);
                 self.undo.push(snapshot);
-                self.describe_move(mover, mv);
+                self.describe_move(mover, &san.unwrap_or_else(|| mv.to_string()));
             }
             Err((unchanged, err)) => {
                 self.game = Some(unchanged);
@@ -306,7 +307,7 @@ impl Controller {
         self.promotion = None;
     }
 
-    fn describe_move(&mut self, mover: Option<Color>, mv: Move) {
+    fn describe_move(&mut self, mover: Option<Color>, mv: &str) {
         let who = mover.map_or_else(String::new, |c| format!("{c} played {mv}. "));
         self.describe_turn();
         self.status = format!("{who}{}", self.status);
@@ -375,7 +376,23 @@ impl Controller {
             .collect()
     }
 
-    /// Move list lines such as `"1. e2e4  e7e5"` (`"1. …  e7e5"` if Black moved first).
+    /// `history` in standard notation. The undo stack holds the position before
+    /// each move; without one (it always has it here), coordinates are used.
+    fn sans(&self, history: &[Move]) -> Vec<String> {
+        let first = self.undo.len().checked_sub(history.len());
+        history
+            .iter()
+            .enumerate()
+            .map(|(i, &mv)| {
+                first
+                    .and_then(|first| self.undo.get(first + i))
+                    .and_then(|before| before.position().to_san(mv))
+                    .unwrap_or_else(|| mv.to_string())
+            })
+            .collect()
+    }
+
+    /// Move list lines such as `"1. e4  e5"` (`"1. …  e5"` if Black moved first).
     pub fn move_list(&self) -> Vec<String> {
         let Some(game) = &self.game else {
             return Vec::new();
@@ -391,7 +408,7 @@ impl Controller {
         if first == Color::Black {
             cells.push("…".into());
         }
-        cells.extend(history.iter().map(Move::to_string));
+        cells.extend(self.sans(history));
         cells
             .chunks(2)
             .enumerate()

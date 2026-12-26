@@ -1,0 +1,89 @@
+// The tactics trainer's card. Rust fills the Puzzles global and handles its
+// callbacks (bridge/puzzles.rs).
+
+import { ComboBox } from "std-widgets.slint";
+import { MainButton, PlainButton, Card, CardBody, CardFooter, Coach, MoveTable, MoveRow, Theme } from "widgets.slint";
+
+export global Puzzles {
+    in property <[string]> filters;
+    in-out property <int> filter;
+    in property <string> message;
+    in property <string> warning;      // problem with the results file, or ""
+    in property <int> rating;
+    in property <int> tried;
+    in property <int> solved;
+    in property <int> due;
+    in property <bool> solver-white;
+    in property <bool> solving;
+    in property <bool> can-back;
+    in property <bool> can-forward;
+
+    callback open();
+    callback filter-chosen(int);
+    callback hint();
+    callback solution();
+    callback retry();
+    callback back();
+    callback forward();
+    callback next();
+}
+
+component Figure inherits Rectangle {
+    in property <string> value;
+    in property <string> label;
+    horizontal-stretch: 1;
+    height: 58px;
+    border-radius: 6px;
+    background: #2f2d2a;
+    VerticalLayout {
+        alignment: center;
+        Text { text: root.value; color: Theme.text; font-size: 20px; font-weight: 800; horizontal-alignment: center; }
+        Text { text: root.label; color: Theme.muted; font-size: 12px; horizontal-alignment: center; }
+    }
+}
+
+export component PuzzlePanel inherits Card {
+    in property <[MoveRow]> moves;
+    title: "Puzzles";
+    icon: @image-url("images/flat/icon-puzzles.svg");
+
+    CardBody {
+        if Puzzles.warning != "": Text {
+            text: Puzzles.warning;
+            wrap: word-wrap;
+            color: #ff9a6b;
+        }
+        Coach {
+            // The king shows which side to play.
+            picture: Puzzles.solver-white ? @image-url("images/flat/white-king.svg") : @image-url("images/flat/black-king.svg");
+            message: Puzzles.message;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Figure { value: Puzzles.rating; label: "Rating"; }
+            Figure { value: Puzzles.solved + " / " + Puzzles.tried; label: "First try"; }
+            Figure { value: Puzzles.due; label: "To review"; }
+        }
+        ComboBox {
+            model: Puzzles.filters;
+            current-index <=> Puzzles.filter;
+            selected => { Puzzles.filter-chosen(self.current-index); }
+        }
+        MoveTable { moves: root.moves; }
+    }
+    CardFooter {
+        if Puzzles.solving: HorizontalLayout {
+            spacing: 8px;
+            PlainButton { text: "Show solution"; clicked => { Puzzles.solution(); } }
+            PlainButton { text: "Skip"; clicked => { Puzzles.next(); } }
+        }
+        if !Puzzles.solving: HorizontalLayout {
+            spacing: 8px;
+            PlainButton { text: "‹  Back"; enabled: Puzzles.can-back; clicked => { Puzzles.back(); } }
+            PlainButton { text: "Forward  ›"; enabled: Puzzles.can-forward; clicked => { Puzzles.forward(); } }
+            PlainButton { text: "Retry"; clicked => { Puzzles.retry(); } }
+        }
+        if Puzzles.solving: PlainButton { height: 52px; text: "Hint"; clicked => { Puzzles.hint(); } }
+        if !Puzzles.solving: MainButton { text: "Next puzzle"; clicked => { Puzzles.next(); } }
+    }
+}

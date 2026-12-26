@@ -1,0 +1,62 @@
+// The normal game's card, on one board or against the computer.
+
+import { LineEdit } from "std-widgets.slint";
+import { MainButton, PlainButton, Card, CardBody, CardFooter, MoveTable, MoveRow, Theme } from "widgets.slint";
+
+export component PlayPanel inherits Card {
+    in property <string> status;
+    in property <string> ai-info;
+    in property <bool> vs-ai;
+    in property <int> depth;
+    in-out property <string> save-name;
+    in property <[MoveRow]> moves;
+
+    callback new-game();
+    callback undo();
+    callback save();
+    callback load();
+    callback vs-ai-toggled(bool);
+    callback depth-changed(int);
+
+    title: "Play";
+    icon: @image-url("images/flat/icon-play.svg");
+
+    CardBody {
+        Text { text: "Opponent"; color: Theme.muted; font-size: 13px; font-weight: 700; }
+        HorizontalLayout {
+            spacing: 8px;
+            PlainButton { text: "Two players"; chosen: !root.vs-ai; clicked => { root.vs-ai-toggled(false); } }
+            PlainButton { text: "Computer"; chosen: root.vs-ai; clicked => { root.vs-ai-toggled(true); } }
+        }
+        if root.vs-ai: HorizontalLayout {
+            spacing: 5px;
+            Text { text: "Level"; color: Theme.muted; font-size: 13px; font-weight: 700; vertical-alignment: center; }
+            for level in [1, 2, 3, 4, 5, 6]: PlainButton {
+                text: level;
+                chosen: root.depth == level;
+                clicked => { root.depth-changed(level); }
+            }
+        }
+        Rectangle {
+            background: #2f2d2a;
+            border-radius: 6px;
+            VerticalLayout {
+                padding: 10px;
+                spacing: 4px;
+                Text { text: root.status; color: Theme.text; wrap: word-wrap; font-size: 15px; font-weight: 700; }
+                if root.ai-info != "": Text { text: root.ai-info; color: Theme.muted; wrap: word-wrap; font-size: 12px; }
+            }
+        }
+        MoveTable { moves: root.moves; }
+        HorizontalLayout {
+            spacing: 8px;
+            LineEdit { text <=> root.save-name; placeholder-text: "save name"; horizontal-stretch: 2; }
+            PlainButton { text: "Save"; clicked => { root.save(); } }
+            PlainButton { text: "Load"; clicked => { root.load(); } }
+        }
+    }
+    CardFooter {
+        PlainButton { text: "Undo move"; clicked => { root.undo(); } }
+        MainButton { text: "New game"; clicked => { root.new-game(); } }
+    }
+}

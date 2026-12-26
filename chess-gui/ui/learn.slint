@@ -1,0 +1,77 @@
+// Learn mode's card. Rust fills the Learn global and handles its callbacks
+// (bridge/learn.rs).
+
+import { ComboBox } from "std-widgets.slint";
+import { MainButton, PlainButton, Card, CardBody, CardFooter, Coach, MoveTable, MoveRow, Theme } from "widgets.slint";
+
+export global Learn {
+    in property <[string]> openings;
+    in-out property <int> opening;
+    in property <[string]> lines;
+    in-out property <int> line;
+    in property <string> about;
+    in property <string> message;
+    in property <string> progress;
+    in property <bool> practising;
+    in property <bool> finished;
+
+    callback open();
+    callback opening-chosen(int);
+    callback line-chosen(int);
+    callback study();
+    callback next();
+    callback back();
+    callback practise();
+    callback hint();
+}
+
+export component LearnPanel inherits Card {
+    in property <[MoveRow]> moves;
+    title: "Learn openings";
+    icon: @image-url("images/flat/icon-learn.svg");
+
+    CardBody {
+        ComboBox {
+            model: Learn.openings;
+            current-index <=> Learn.opening;
+            selected => { Learn.opening-chosen(self.current-index); }
+        }
+        // The line's name would give the answer away while practising.
+        if !Learn.practising: ComboBox {
+            model: Learn.lines;
+            current-index <=> Learn.line;
+            selected => { Learn.line-chosen(self.current-index); }
+        }
+        // Same height as the drop-down, so what is below stays put.
+        if Learn.practising: Text {
+            height: 32px;
+            text: "Which line? Watch your opponent's moves.";
+            vertical-alignment: center;
+            color: Theme.muted;
+        }
+        Coach {
+            picture: @image-url("images/flat/white-knight.svg");
+            message: Learn.message;
+            min-bubble-height: 124px;
+        }
+        Text { text: Learn.progress; color: Theme.muted; font-weight: 600; }
+        Text { text: Learn.about; wrap: word-wrap; color: Theme.muted; font-size: 12px; }
+        MoveTable { moves: root.moves; }
+    }
+    CardFooter {
+        if !Learn.practising: HorizontalLayout {
+            spacing: 8px;
+            PlainButton { text: "‹  Back"; clicked => { Learn.back(); } }
+            PlainButton { text: "Next  ›"; enabled: !Learn.finished; clicked => { Learn.next(); } }
+        }
+        if Learn.practising: HorizontalLayout {
+            spacing: 8px;
+            PlainButton { text: "Study the line"; clicked => { Learn.study(); } }
+            PlainButton { text: "Hint"; enabled: !Learn.finished; clicked => { Learn.hint(); } }
+        }
+        MainButton {
+            text: Learn.practising && !Learn.finished ? "Restart" : "Practise";
+            clicked => { Learn.practise(); }
+        }
+    }
+}

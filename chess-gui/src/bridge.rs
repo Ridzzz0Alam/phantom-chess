@@ -1,6 +1,7 @@
 //! Glue between the Slint window (`ui/board.slint`) and the Rust side:
 //! [`Controller`] for the game, [`AiWorker`] for the computer, and (in
-//! `bridge/learn.rs`) [`Trainer`] for Learn mode.
+//! `bridge/`) [`Trainer`] for
+//! Learn mode and [`PuzzleTrainer`] for puzzles.
 //!
 //! Threading: everything here runs on the GUI thread. The AI thread never
 //! touches the window; when a search ends, its notify closure posts
@@ -8,13 +9,15 @@
 //! handler collects the reply with the non-blocking `try_reply`.
 
 mod learn;
+mod puzzles;
 
 use crate::ai_worker::{AiWorker, RequestId};
 use crate::controller::{Controller, SquareView};
+use crate::puzzles::PuzzleTrainer;
 use crate::save::SAVE_DIR;
 use crate::trainer::Trainer;
 use chess_core::ai::{MATE, SearchInfo};
-use chess_core::{Color, Move, Piece, PieceKind, Square};
+use chess_core::{AnyGame, Color, Move, PieceKind, Square};
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 use std::cell::{Cell, RefCell};
 use std::path::Path;
@@ -22,6 +25,14 @@ use std::rc::Rc;
 use std::time::Duration;
 
 slint::include_modules!();
+
+/// What the window shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Screen {
+    Game,
+    Learn,
+    Puzzles,
+}
 
 /// GUI-thread state shared by all callbacks.
 struct State {
@@ -33,12 +44,13 @@ struct State {
     ai_note_fen: Option<String>,
     /// Learn mode, created on first use; it keeps its own board.
     trainer: Option<Trainer>,
-    /// Whether the window shows the trainer instead of the game.
-    learning: bool,
-    /// What the board last showed: Learn mode or not, and how many moves.
-    shown: Cell<(bool, usize)>,
+    /// Tactics trainer, created on first use; it keeps its own board too.
+    puzzles: Option<PuzzleTrainer>,
+    screen: Screen,
+    /// What the board last showed: the screen, and how many moves.
+    shown: Cell<(Screen, usize)>,
     squares: Rc<VecModel<SquareData>>,
-    moves: Rc<VecModel<SharedString>>,
+    moves: Rc<VecModel<MoveRow>>,
 }
 
 type Shared = Rc<RefCell<State>>;
@@ -88,8 +100,9 @@ pub fn run() -> Result<(), slint::PlatformError> {
         pending: None,
         ai_note_fen: None,
         trainer: None,
-        learning: false,
-        shown: Cell::new((false, 0)),
+        puzzles: None,
+        screen: Screen::Game,
+        shown: Cell::new((Screen::Game, 0)),
         squares: Rc::new(VecModel::default()),
         moves: Rc::new(VecModel::default()),
     }));
@@ -101,6 +114,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     }
 
     learn::connect(&ui, &state);
+    puzzles::connect(&ui, &state);
     ui.on_new_game(action(&ui, &state, Controller::new_game));
     ui.on_undo(action(&ui, &state, Controller::undo));
     ui.on_flip(action(&ui, &state, Controller::flip));
@@ -111,10 +125,12 @@ pub fn run() -> Result<(), slint::PlatformError> {
     ui.on_square_clicked(move |index| {
         let square = u8::try_from(index).ok().and_then(|i| i.try_into().ok());
         if let (Some(ui), Some(square)) = (w.upgrade(), square) {
-            if ui.get_learning() {
-                learn::update(&ui, &s, |t| t.click(square));
-            } else {
-                update(&ui, &s, |ctl| ctl.click(square));
+            let screen = s.try_borrow().map(|st| st.screen);
+            match screen {
+                Ok(Screen::Game) => update(&ui, &s, |ctl| ctl.click(square)),
+                Ok(Screen::Learn) => learn::update(&ui, &s, |t| t.click(square)),
+                Ok(Screen::Puzzles) => puzzles::update(&ui, &s, |t| t.click(square)),
+                Err(_) => {} // re-entrant callback: ignore rather than panic
             }
         }
     });
@@ -126,6 +142,9 @@ pub fn run() -> Result<(), slint::PlatformError> {
             .chars()
             .next()
             .and_then(|c| PieceKind::try_from(c).ok());
+        if ui.get_puzzling() {
+            return puzzles::update(&ui, &s, |t| t.promote(kind));
+        }
         update(&ui, &s, |ctl| match kind {
             Some(kind) => ctl.promote(kind),
             None => ctl.cancel_promotion(),
@@ -139,11 +158,19 @@ pub fn run() -> Result<(), slint::PlatformError> {
         }
     });
 
-    let s = Rc::clone(&state);
+    let (w, s) = (ui.as_weak(), Rc::clone(&state));
     ui.on_depth_changed(move |depth| {
         let depth = u8::try_from(depth).unwrap_or(u8::MAX);
-        if let Ok(mut st) = s.try_borrow_mut() {
-            st.ctl.set_depth(depth);
+        if let Some(ui) = w.upgrade() {
+            update(&ui, &s, |ctl| ctl.set_depth(depth));
+        }
+    });
+
+    let (w, s) = (ui.as_weak(), Rc::clone(&state));
+    ui.on_play_open(move || {
+        if let (Some(ui), Ok(mut st)) = (w.upgrade(), s.try_borrow_mut()) {
+            st.screen = Screen::Game;
+            refresh(&ui, &st);
         }
     });
 
@@ -223,17 +250,20 @@ fn update(ui: &MainWindow, state: &Shared, f: impl FnOnce(&mut Controller)) {
 
 /// Copies the controller's state into the window's properties and models.
 fn refresh(ui: &MainWindow, st: &State) {
-    let trainer = st.trainer.as_ref().filter(|_| st.learning);
-    let (squares, moves, last) = match trainer {
-        Some(t) => (t.squares(), t.move_list(), t.last_move()),
-        None => (st.ctl.squares(), st.ctl.move_list(), st.ctl.last_move()),
+    let trainer = st.trainer.as_ref().filter(|_| st.screen == Screen::Learn);
+    let puzzles = st.puzzles.as_ref().filter(|_| st.screen == Screen::Puzzles);
+    let (squares, moves, last) = match (trainer, puzzles) {
+        (Some(t), _) => (t.squares(), t.move_list(), t.last_move()),
+        (_, Some(p)) => (p.squares(), p.move_list(), p.last_move()),
+        _ => (st.ctl.squares(), st.ctl.move_list(), st.ctl.last_move()),
     };
     let played = last.map_or(0, |(_, count)| count);
-    let (mode_before, played_before) = st.shown.replace((st.learning, played));
-    let is_new = mode_before == st.learning && played > played_before;
+    let (screen_before, played_before) = st.shown.replace((st.screen, played));
+    let is_new = screen_before == st.screen && played > played_before;
     let slide = last
         .filter(|_| is_new)
         .and_then(|(mv, _)| slide_from(&squares, mv));
+    let white_at_bottom = squares.first().is_some_and(|v| v.square.rank() == 7);
     let squares: Vec<SquareData> = squares
         .iter()
         .map(|v| SquareData {
@@ -243,17 +273,31 @@ fn refresh(ui: &MainWindow, st: &State) {
         })
         .collect();
     st.squares.set_vec(squares);
-    let moves: Vec<SharedString> = moves.into_iter().map(Into::into).collect();
+    let moves: Vec<MoveRow> = moves.iter().map(|m| move_row(m)).collect();
     st.moves.set_vec(moves);
     ui.set_learning(trainer.is_some());
     if let Some(t) = trainer {
         learn::show(ui, t);
     }
+    ui.set_puzzling(puzzles.is_some());
+    if let Some(p) = puzzles {
+        puzzles::show(ui, p);
+    }
     ui.set_status(st.ctl.status().into());
-    ui.set_promoting(st.ctl.promotion_pending() && !st.learning);
-    ui.set_thinking(st.ctl.thinking());
+    ui.set_promoting(match st.screen {
+        Screen::Game => st.ctl.promotion_pending(),
+        Screen::Learn => false, // the trainer never waits for a promotion
+        Screen::Puzzles => puzzles.is_some_and(PuzzleTrainer::promotion_pending),
+    });
+    let to_move = match puzzles {
+        Some(p) => Some(p.solver()),
+        None => st.ctl.game().and_then(AnyGame::side_to_move),
+    };
+    ui.set_white_to_move(to_move == Some(Color::White));
+    ui.set_white_at_bottom(white_at_bottom);
     ui.set_vs_ai(st.ctl.computer_side().is_some());
-    ui.set_depth(f32::from(st.ctl.depth()));
+    ui.set_computer_white(st.ctl.computer_side() == Some(Color::White));
+    ui.set_depth(i32::from(st.ctl.depth()));
 }
 
 /// Where the piece that just moved slides in from: its square now, and how many
@@ -268,6 +312,17 @@ fn slide_from(squares: &[SquareView], mv: Move) -> Option<(Square, i32, i32)> {
     ))
 }
 
+/// Splits a move list line such as `"1. e4  e5"` into its columns.
+fn move_row(line: &str) -> MoveRow {
+    let (number, moves) = line.split_once(' ').unwrap_or((line, ""));
+    let (white, black) = moves.split_once("  ").unwrap_or((moves, ""));
+    MoveRow {
+        number: number.into(),
+        white: white.into(),
+        black: black.into(),
+    }
+}
+
 /// A Slint model holding `items`.
 fn string_model(items: Vec<String>) -> ModelRc<SharedString> {
     let items: Vec<SharedString> = items.into_iter().map(Into::into).collect();
@@ -276,10 +331,7 @@ fn string_model(items: Vec<String>) -> ModelRc<SharedString> {
 
 /// Converts the Slint-free [`SquareView`] into the generated `SquareData` struct.
 fn square_data(v: &SquareView) -> SquareData {
-    // U+FE0E asks for the text (not emoji) form of the glyph.
-    let glyph = |p: Piece| SharedString::from(format!("{}\u{FE0E}", p.to_unicode()));
     let label = |c: Option<char>| c.map(String::from).unwrap_or_default().into();
-    let white = v.piece.is_some_and(|p| p.color == Color::White);
     SquareData {
         index: i32::from(u8::from(v.square)),
         row: i32::from(v.row),
@@ -288,16 +340,7 @@ fn square_data(v: &SquareView) -> SquareData {
             .piece
             .map(|p| SharedString::from(p.kind.to_char().to_string()))
             .unwrap_or_default(),
-        glyph: v
-            .piece
-            .map(|p| glyph(Piece::new(Color::Black, p.kind)))
-            .unwrap_or_default(),
-        outline: v
-            .piece
-            .filter(|_| white)
-            .map(|p| glyph(Piece::new(Color::White, p.kind)))
-            .unwrap_or_default(),
-        white_piece: white,
+        white_piece: v.piece.is_some_and(|p| p.color == Color::White),
         light: v.light,
         selected: v.selected,
         target: v.target,

@@ -22,6 +22,7 @@ pub mod mv;
 pub mod outcome;
 pub mod piece;
 pub mod position;
+pub mod puzzle;
 pub mod san;
 pub mod square;
 

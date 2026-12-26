@@ -20,7 +20,7 @@ hanging pieces and short tactics, so Phase 3 matters more for rating than adding
 | Parser and types (`Opening`, `Line`, `Step`) | `chess-core/src/book.rs` |
 | Standard notation (`Nf3`, `exd5`, `O-O`) | `chess-core/src/san.rs` |
 | Study / practice logic, no Slint | `chess-gui/src/trainer.rs` |
-| Panel and callbacks | `chess-gui/ui/board.slint`, `chess-gui/src/bridge/learn.rs` |
+| Panel and callbacks | `chess-gui/ui/learn.slint`, `chess-gui/src/bridge/learn.rs` |
 
 Rules for the book (enforced by `chess-core/tests/book.rs`):
 - Every move by the learner has an explanation.
@@ -49,12 +49,12 @@ Today ticks and counts are lost when the window closes.
 
 **Done when:** closing and reopening the app keeps progress, and the due list matches the dates.
 
-### Phase 3 — Tactics trainer (the biggest rating gain)
-- [ ] [Claude] Bundle a few thousand puzzles rated 400–1200 from the CC0 Lichess puzzle database, picked by theme:
+### Phase 3 — Tactics trainer (the biggest rating gain) ✅
+- [x] [Claude] Bundle a few thousand puzzles rated 400–1200 from the CC0 Lichess puzzle database, picked by theme:
   hanging piece, fork, pin, skewer, mate in 1, mate in 2, back-rank mate.
-- [ ] [Claude] Puzzle mode on the existing board: find the move, see the solution, retry.
-- [ ] [Claude] Own puzzle rating that moves with results, so difficulty follows the player.
-- [ ] [Light] Filter by theme.
+- [x] [Claude] Puzzle mode on the existing board: find the move, see the solution, retry.
+- [x] [Claude] Own puzzle rating that moves with results, so difficulty follows the player.
+- [x] [Light] Filter by theme.
 
 **Done when:** 20 puzzles can be solved in a row without leaving the board, and failed ones come back later.
 
@@ -72,8 +72,9 @@ Today ticks and counts are lost when the window closes.
 
 ### Small extras (any time)
 - [ ] [Light] Game-over overlay in the GUI.
-- [ ] [Light] Use SAN in the normal game's move list (`Position::to_san`).
+- [x] [Light] Use SAN in the normal game's move list (`Position::to_san`).
 - [x] [Claude] Realistic 3D board (`chess-gui/ui/boards.slint`), 2D switch, sliding pieces.
+- [x] [Claude] Flat board in the style of chess.com (now the default), dark window with a menu and one card per screen.
 - [ ] [Light] Remember the 2D/3D choice; choice of board and piece styles (Staunton-Pieces has more).
 - [ ] [Light] Move and capture sounds.
 - [ ] [Claude] Learn mode in the terminal version (the book is already in `chess-core`).
@@ -81,7 +82,7 @@ Today ticks and counts are lost when the window closes.
 
 ## 3. Suggested daily routine (about 30 minutes)
 1. **5 min:** practise one opening here until a run is clean.
-2. **15 min:** puzzles (on chess.com or Lichess until Phase 3 is built).
+2. **15 min:** puzzles here (press **Puzzles**); missed ones come back the next day.
 3. **10 min or more:** one slow game (10 minutes or longer). Before every move ask: *what does my opponent
    threaten, and is the piece I am moving safe there?* Afterwards, find your first blunder.
 
@@ -93,3 +94,6 @@ Leave the London and Queen's Gambit until you want to open with 1.d4.
 <!-- One line per finished task: YYYY-MM-DD | model | phase.task | note -->
 2026-12-26 | claude-opus-5-6 | 1 | Learn mode in the GUI; new modules san.rs, book.rs, trainer.rs, bridge/learn.rs. Frequencies: first 90 MB of the Lichess 2026-10 file, both players < 1000, no bullet. Checked by hand in the real window.
 2026-12-26 | claude-opus-5-6 | extra | 3D board from pre-rendered MIT images (fixed camera, not a rotatable scene). Squares and pieces are separate layers; `slide-cols/rows` in SquareData animate only a newly played move (`State::shown`).
+2026-12-26 | claude-opus-5-6 | 3 | Puzzle trainer: puzzle.rs + data/puzzles.txt (3,616 puzzles, scripts/pick-puzzles.sh), chess-gui puzzles.rs, puzzle_log.rs, bridge/puzzles.rs, ui/puzzles.slint. Built before Phase 2; puzzle_log.rs already has the safe save format and waits of 1, 2, 4, 8 days that Phase 2 needs. Checked in the real window.
+2026-12-26 | claude-opus-5-6 | extra | chess.com-style 2D board, default. Pieces are our own drawings (scripts/draw-pieces.sh); chess.com's images are copyrighted.
+2026-12-26 | claude-opus-5-6 | extra | Window rebuilt after chess.com's layout: menu, player rows, one card per screen (play/learn/puzzles.slint, widgets.slint). Learn is now a Slint global. The move list uses SAN.

@@ -6,6 +6,8 @@
 mod ai_worker;
 mod bridge;
 mod controller;
+mod puzzle_log;
+mod puzzles;
 mod save;
 mod trainer;
 

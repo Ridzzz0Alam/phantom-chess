@@ -1,0 +1,252 @@
+// The app's own look: a menu on the left and one card per screen, laid out like
+// chess.com. Everything here is drawing only.
+
+import { HorizontalBox, ListView } from "std-widgets.slint";
+
+export global Theme {
+    out property <color> window: #302e2b;
+    out property <color> card: #262522;
+    out property <color> card-edge: #21201d;    // header and footer of a card
+    out property <color> raised: #3c3a37;
+    out property <color> text: #ffffff;
+    out property <color> muted: #b0aeac;
+}
+
+component Pressable inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    out property <bool> hover: touch.has-hover;
+    out property <bool> pressed: touch.pressed;
+    callback clicked();
+
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+
+    @children
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+// A card's main action.
+export component MainButton inherits Pressable {
+    height: 52px;
+    border-radius: 9px;
+    background: !root.enabled ? Theme.raised : #4a7c35;   // the darker lower edge
+    Rectangle {
+        y: 0;
+        height: parent.height - (root.enabled ? 3px : 0px);
+        border-radius: 9px;
+        background: !root.enabled ? Theme.raised
+            : root.pressed ? #5d9948
+            : root.hover ? @linear-gradient(180deg, #95c95f 0%, #6fae55 100%)
+            : @linear-gradient(180deg, #81b64c 0%, #5d9948 100%);
+        Text {
+            text: root.text;
+            color: root.enabled ? #ffffff : #8a8785;
+            font-size: 19px;
+            font-weight: 800;
+        }
+    }
+}
+
+// Every other button.
+export component PlainButton inherits Pressable {
+    in property <bool> chosen;
+    height: 36px;
+    min-width: label.preferred-width + 20px;
+    horizontal-stretch: 1;
+    border-radius: 6px;
+    background: root.chosen ? #5d9948 : root.pressed ? #2f2d2a : root.hover && root.enabled ? #4a4844 : Theme.raised;
+    label := Text {
+        text: root.text;
+        color: !root.enabled ? #716e6b : root.chosen ? #ffffff : #dedddc;
+        font-size: 14px;
+        font-weight: 700;
+    }
+}
+
+// An entry of the menu on the left.
+export component MenuItem inherits Pressable {
+    in property <image> icon;
+    in property <bool> current;
+    height: 40px;
+    background: root.current ? Theme.raised : root.hover ? #33312e : transparent;
+    if root.icon.width > 0: Image {
+        x: 12px;
+        width: 22px;
+        height: 22px;
+        source: root.icon;
+    }
+    Text {
+        x: root.icon.width > 0 ? 44px : 14px;
+        text: root.text;
+        color: root.icon.width > 0 ? #ffffff : Theme.muted;
+        font-size: root.icon.width > 0 ? 15px : 13px;
+        font-weight: 700;
+    }
+}
+
+// A screen's side panel: title, content, and actions at the bottom.
+export component Card inherits Rectangle {
+    in property <string> title;
+    in property <image> icon;
+    background: Theme.card;
+    border-radius: 6px;
+    clip: true;
+    VerticalLayout {
+        Rectangle {
+            height: 48px;
+            background: Theme.card-edge;
+            HorizontalLayout {
+                alignment: center;
+                spacing: 8px;
+                Image {
+                    y: 12px;
+                    width: 24px;
+                    height: 24px;
+                    source: root.icon;
+                }
+                Text {
+                    text: root.title;
+                    color: Theme.text;
+                    font-size: 18px;
+                    font-weight: 800;
+                    vertical-alignment: center;
+                }
+            }
+        }
+        @children
+    }
+}
+
+export component CardBody inherits VerticalLayout {
+    vertical-stretch: 1;
+    padding: 12px;
+    spacing: 10px;
+}
+
+export component CardFooter inherits Rectangle {
+    background: Theme.card-edge;
+    vertical-stretch: 0;
+    VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+        @children
+    }
+}
+
+// The trainer talking: a piece and a white speech bubble.
+export component Coach inherits HorizontalLayout {
+    in property <image> picture;
+    in property <string> message;
+    in property <length> min-bubble-height: 132px;
+    spacing: 0px;
+    VerticalLayout {
+        alignment: start;
+        Rectangle {
+            width: 58px;
+            height: 58px;
+            border-radius: 6px;
+            background: #8b8987;
+            Image { width: 52px; height: 52px; source: root.picture; }
+        }
+    }
+    VerticalLayout {
+        width: 9px;
+        alignment: start;
+        padding-top: 22px;
+        Path {
+            width: 9px;
+            height: 16px;
+            viewbox-width: 9;
+            viewbox-height: 16;
+            commands: "M 9 0 L 0 8 L 9 16 Z";
+            fill: #ffffff;
+        }
+    }
+    Rectangle {
+        horizontal-stretch: 1;
+        min-height: root.min-bubble-height;
+        background: #ffffff;
+        border-radius: 8px;
+        VerticalLayout {
+            padding: 12px;
+            Text {
+                text: root.message;
+                color: #312e2b;
+                wrap: word-wrap;
+                font-size: 14px;
+                font-weight: 600;
+            }
+        }
+    }
+}
+
+export struct MoveRow {
+    number: string,
+    white: string,
+    black: string,
+}
+
+export component MoveTable inherits Rectangle {
+    in property <[MoveRow]> moves;
+    vertical-stretch: 1;
+    min-height: 56px;
+    ListView {
+        // Follow the game: keep the latest move in view.
+        property <int> count: root.moves.length;
+        changed count => { self.content-y = min(0px, self.visible-height - self.count * 28px); }
+        for row[i] in root.moves: Rectangle {
+            height: 28px;
+            background: mod(i, 2) == 0 ? #2b2927 : transparent;
+            Text { x: 12px; text: row.number; color: #8d8a87; font-size: 14px; }
+            Text { x: 56px; text: row.white; color: #dedddc; font-size: 14px; font-weight: 700; }
+            Text { x: 156px; text: row.black; color: #dedddc; font-size: 14px; font-weight: 700; }
+        }
+    }
+}
+
+// Who plays on this side of the board.
+export component PlayerRow inherits HorizontalLayout {
+    in property <string> name;
+    in property <bool> white;
+    in property <bool> to-move;
+    height: 40px;
+    spacing: 10px;
+    VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 34px;
+            height: 34px;
+            border-radius: 4px;
+            background: root.white ? #8b8987 : #e6e4e1;
+            Image {
+                width: 30px;
+                height: 30px;
+                source: root.white ? @image-url("images/flat/white-pawn.svg") : @image-url("images/flat/black-pawn.svg");
+            }
+        }
+    }
+    Text {
+        text: root.name;
+        color: Theme.text;
+        font-size: 14px;
+        font-weight: 700;
+        vertical-alignment: center;
+    }
+    if root.to-move: VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 9px;
+            height: 9px;
+            border-radius: 4.5px;
+            background: #81b64c;
+        }
+    }
+    Rectangle { horizontal-stretch: 1; }
+}

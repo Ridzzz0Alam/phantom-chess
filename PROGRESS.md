@@ -5,24 +5,30 @@
 > right now* and *what to do next*. Update the "Current state" and "Next steps" sections at the end
 > of every session.
 
-_Last updated: 2026-12-26 (session 4: Learn mode)_
+_Last updated: 2026-12-26 (session 5: puzzle trainer, new board style)_
 
 ## Current state
 - **The university project is finished and graded.** The project is now the owner's personal chess trainer;
   the roadmap is the new PLAN.md. The idea of replacing chess with a space shooter (PLAN2.md) is dropped.
 - **Phase 1 (Learn openings) is done** in the GUI: 13 openings, 51 lines, study and practice modes.
-- The GUI has a realistic 3D board with a 2D switch.
+- **Phase 3 (puzzles) is done**: 3,616 puzzles rated 400–1200, own puzzle rating, hints, solutions, theme filter; missed
+  puzzles come back after 1, 2, 4, 8 days. Results are in `saves/puzzles.txt` (relative to the start folder).
+- **Phase 2 is not started**: Learn mode still forgets its ticks when the window closes.
+- The GUI follows chess.com's layout: menu (Play / Puzzles / Learn), board with player rows, one card per screen.
+  Shared widgets and colours are in `ui/widgets.slint`. Flat board by default, 3D from the menu; always dark.
+- Session 5's work (puzzles, new window) is committed and pushed to `main`.
 - The repository is `Ridzzz0Alam/phantom-chess` (public). The old address, `Phantom-Chess-Game-Rust`, now leads to the
   unrelated `codeforces` project: never push chess there.
 
 ### How to run
-- `cargo run --release -p chess-gui`, then press **Learn openings**.
+- `cargo run --release -p chess-gui`, then choose Play, Puzzles or Learn in the menu.
 - `cargo run -p chess-tui` for the terminal version (no Learn mode there yet). Press `?` for keys.
 
 ## Next steps
-1. **Owner:** try Learn mode, starting with the Italian Game, and note anything confusing.
-2. Phase 2: save training progress and add spaced repetition.
-3. Phase 3: tactics trainer (the most useful for rating).
+1. **Owner:** try the new window and puzzles, and note anything confusing.
+2. Phase 2: save opening progress, "Due today", lines learned per opening. Reuse the ideas in `chess-gui/src/puzzle_log.rs`
+   (`end` line, write to a temporary file and rename, move a damaged file aside).
+3. Phase 4: learn from my own games.
 
 ## Session log
 - **2026-11-20**: Phases 1–7 in one session. Engine, FEN, move generation (perft-verified),
@@ -36,6 +42,8 @@ _Last updated: 2026-12-26 (session 4: Learn mode)_
   "Project switch discussion" above. Waiting on the owner's answers before doing anything.
 - **2026-12-26**: Project graded. New PLAN.md, PLAN2.md removed. Built Learn mode: `san.rs`, `book.rs` + `data/openings.txt`
   (chess-core), `trainer.rs`, `bridge/learn.rs` (chess-gui). Checked in the real window.
+- **2026-12-26 (session 5)**: Phase 3, and a chess.com-style 2D board at the owner's request (the 3D one looked fake to them).
+  Then the whole window was rebuilt after looking at chess.com with the owner's go-ahead. All checks green, tested in the real window.
 
 ## Decisions worth remembering
 - `Position::make_move` is **checked** (returns `Result<(), MoveError>`); the unchecked `apply` is `pub(crate)`.
@@ -54,6 +62,10 @@ _Last updated: 2026-12-26 (session 4: Learn mode)_
   at the top of the board; human clicks are ignored while it thinks.
 - Git: commits authored only by the owner; no AI co-author lines (see AGENTS.md → Git & GitHub).
 
+- Puzzles: only the first try changes the rating; a hint or the solution counts as missed; any checkmate is accepted.
+  "1 day" is 18 hours, so practising a bit earlier the next day still finds the reviews ready.
+- Board art must be freely licensed (public repo): never copy chess.com's piece images. The flat
+  pieces come from `scripts/draw-pieces.sh`; edit that, not the SVG files.
 - Learn mode has its own `Controller` for its board, so the game in progress is never touched.
 - The opening book allows one answer per position for the learner; only the opponent branches.
 - Opening frequencies come from the Lichess monthly archive: the live explorer API now needs a login.

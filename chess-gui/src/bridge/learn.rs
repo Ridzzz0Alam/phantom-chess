@@ -1,6 +1,6 @@
 //! Learn mode's half of the bridge: callbacks and view updates for [`Trainer`].
 
-use super::{MainWindow, Shared, State, refresh, string_model};
+use super::{Learn, MainWindow, Screen, Shared, State, refresh, string_model};
 use crate::trainer::Trainer;
 use chess_core::book;
 use slint::ComponentHandle;
@@ -9,8 +9,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Connects the Learn panel's callbacks.
 pub(super) fn connect(ui: &MainWindow, state: &Shared) {
+    let panel = ui.global::<Learn>();
     let (weak, shared) = (ui.as_weak(), Rc::clone(state));
-    ui.on_learn_open(move || {
+    panel.on_open(move || {
         let (Some(ui), Ok(mut st)) = (weak.upgrade(), shared.try_borrow_mut()) else {
             return;
         };
@@ -18,22 +19,13 @@ pub(super) fn connect(ui: &MainWindow, state: &Shared) {
         refresh(&ui, &st);
     });
 
-    let (weak, shared) = (ui.as_weak(), Rc::clone(state));
-    ui.on_learn_close(move || {
-        let (Some(ui), Ok(mut st)) = (weak.upgrade(), shared.try_borrow_mut()) else {
-            return;
-        };
-        st.learning = false;
-        refresh(&ui, &st);
-    });
-
-    ui.on_learn_next(action(ui, state, Trainer::next));
-    ui.on_learn_back(action(ui, state, Trainer::back));
-    ui.on_learn_practise(action(ui, state, Trainer::practise));
-    ui.on_learn_hint(action(ui, state, Trainer::hint));
-    ui.on_learn_study(action(ui, state, |t| t.study(t.line_index())));
-    ui.on_learn_opening_chosen(with_index(ui, state, Trainer::choose_opening));
-    ui.on_learn_line_chosen(with_index(ui, state, Trainer::study));
+    panel.on_next(action(ui, state, Trainer::next));
+    panel.on_back(action(ui, state, Trainer::back));
+    panel.on_practise(action(ui, state, Trainer::practise));
+    panel.on_hint(action(ui, state, Trainer::hint));
+    panel.on_study(action(ui, state, |t| t.study(t.line_index())));
+    panel.on_opening_chosen(with_index(ui, state, Trainer::choose_opening));
+    panel.on_line_chosen(with_index(ui, state, Trainer::study));
 }
 
 /// Enters Learn mode, loading the book the first time. Later visits resume
@@ -48,7 +40,9 @@ fn open(st: &mut State) {
             Err(e) => return st.ctl.set_status(e.to_string()),
         }
     }
-    st.learning = st.trainer.is_some();
+    if st.trainer.is_some() {
+        st.screen = Screen::Learn;
+    }
 }
 
 /// Runs `f` on the trainer and redraws.
@@ -88,15 +82,16 @@ fn with_index(
 
 /// Copies the trainer's state into the Learn panel.
 pub(super) fn show(ui: &MainWindow, t: &Trainer) {
+    let panel = ui.global::<Learn>();
     let index = |i: usize| i32::try_from(i).unwrap_or(0);
     // Models before indices: replacing a model resets the drop-down's index.
-    ui.set_learn_openings(string_model(t.opening_names()));
-    ui.set_learn_opening(index(t.opening_index()));
-    ui.set_learn_lines(string_model(t.line_titles()));
-    ui.set_learn_line(index(t.line_index()));
-    ui.set_learn_about(t.about().into());
-    ui.set_learn_message(t.message().into());
-    ui.set_learn_progress(t.progress().into());
-    ui.set_learn_practising(t.practising());
-    ui.set_learn_finished(t.finished());
+    panel.set_openings(string_model(t.opening_names()));
+    panel.set_opening(index(t.opening_index()));
+    panel.set_lines(string_model(t.line_titles()));
+    panel.set_line(index(t.line_index()));
+    panel.set_about(t.about().into());
+    panel.set_message(t.message().into());
+    panel.set_progress(t.progress().into());
+    panel.set_practising(t.practising());
+    panel.set_finished(t.finished());
 }

@@ -59,11 +59,13 @@ Before saying a task is done, **all four must pass**: build, test, clippy, fmt.
 | Game results, draw rules | `chess-core/src/outcome.rs` |
 | Standard notation (`Nf3`) | `chess-core/src/san.rs` |
 | Opening book: text, parser | `chess-core/data/openings.txt`, `chess-core/src/book.rs` |
+| Puzzles: text, parser; picking script | `chess-core/data/puzzles.txt` (generated), `chess-core/src/puzzle.rs`; `scripts/pick-puzzles.sh` |
 | Learn mode logic | `chess-gui/src/trainer.rs` |
+| Puzzle trainer logic; rating, reviews, results file | `chess-gui/src/puzzles.rs`; `chess-gui/src/puzzle_log.rs` |
 | Macros `sq!`, `perft_tests!`, `pst!` | `chess-core/src/macros.rs` |
 | README link checker (run after moving code) | `scripts/check-readme-links.sh` |
 | TUI state / prompts / drawing / keys / save / errors | `chess-tui/src/{app,prompt,ui,input,save,error}.rs` |
-| GUI | `chess-gui/ui/board.slint` (window), `chess-gui/ui/boards.slint` (3D/2D boards), `chess-gui/src/*.rs`, `chess-gui/src/bridge/learn.rs` |
+| GUI | `chess-gui/ui/board.slint` (window), `chess-gui/ui/boards.slint` (3D/2D boards), `chess-gui/ui/{play,learn,puzzles}.slint` (one card per screen), `chess-gui/ui/widgets.slint` (buttons, colours); pieces: `scripts/draw-pieces.sh`, `chess-gui/src/*.rs`, `chess-gui/src/bridge/{learn,puzzles}.rs` |
 
 ## Git & GitHub
 - Remote: `origin` = `git@github.com:Ridzzz0Alam/phantom-chess.git`, branch `main`.

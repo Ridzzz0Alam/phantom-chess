@@ -27,7 +27,7 @@ fn click_selects_then_moves() {
     assert!(!view("e5").target);
     c.click(sq("e4"));
     assert_eq!(c.game().unwrap().history().len(), 1);
-    assert!(c.status().starts_with("White played e2e4"));
+    assert!(c.status().starts_with("White played e4"));
 }
 
 #[test]
@@ -206,14 +206,14 @@ fn move_list_pairs_moves() {
     click_move(&mut c, "e2", "e4");
     click_move(&mut c, "e7", "e5");
     click_move(&mut c, "g1", "f3");
-    assert_eq!(c.move_list(), vec!["1. e2e4  e7e5", "2. g1f3"]);
+    assert_eq!(c.move_list(), vec!["1. e4  e5", "2. Nf3"]);
 }
 
 #[test]
 fn move_list_when_black_moves_first() {
     let mut c = fen_game("4k3/8/8/8/8/8/4P3/4K3 b - - 0 1");
     click_move(&mut c, "e8", "d8");
-    assert_eq!(c.move_list(), vec!["1. …  e8d8"]);
+    assert_eq!(c.move_list(), vec!["1. …  Kd8"]);
 }
 
 #[test]

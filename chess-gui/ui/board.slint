@@ -1,50 +1,51 @@
 // phantom-chess GUI. All game logic lives in Rust (controller.rs); this file
 // only draws the state it is given and forwards clicks as callbacks.
 
-import { Button, CheckBox, Slider, LineEdit, ListView, ComboBox, HorizontalBox, VerticalBox, GroupBox, Palette } from "std-widgets.slint";
-
+import { Palette } from "std-widgets.slint";
 import { SquareData, Board2D, Board3D } from "boards.slint";
+import { Learn, LearnPanel } from "learn.slint";
+import { PlayPanel } from "play.slint";
+import { Puzzles, PuzzlePanel } from "puzzles.slint";
+import { MenuItem, MoveRow, PlayerRow, PlainButton, Theme } from "widgets.slint";
+export { Learn, Puzzles }
+
+component PromotionPiece inherits Rectangle {
+    in property <image> piece;
+    callback clicked();
+    width: 84px;
+    height: 84px;
+    border-radius: 6px;
+    background: touch.has-hover ? #d9e6c8 : transparent;
+    Image { width: 100%; height: 100%; source: root.piece; }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
 
 export component MainWindow inherits Window {
     title: "phantom-chess";
-    preferred-width: 980px;
-    preferred-height: 620px;
-    min-width: 640px;
-    min-height: 480px;
+    background: Theme.window;
+    init => { Palette.color-scheme = ColorScheme.dark; }
+    preferred-width: 1130px;
+    preferred-height: 650px;
+    min-width: 860px;
+    min-height: 600px;
 
     in property <[SquareData]> squares;
-    in-out property <bool> board-3d: true;
-    in property <[string]> moves;
+    in-out property <bool> board-3d: false;
+    in property <[MoveRow]> moves;
     in property <string> status;
     in property <string> ai-info;
     in property <bool> promoting;
-    in property <bool> thinking;
-    in-out property <bool> vs-ai;
-    in-out property <float> depth: 4;
+    in property <bool> white-to-move;      // on the board shown
+    in property <bool> white-at-bottom: true;
+    in property <bool> vs-ai;
+    in property <bool> computer-white;
+    in property <int> depth: 4;
     in-out property <string> save-name: "game";
 
-    // Learn mode (bridge/learn.rs)
-    in property <bool> learning;
-    in property <[string]> learn-openings;
-    in-out property <int> learn-opening;
-    in property <[string]> learn-lines;
-    in-out property <int> learn-line;
-    in property <string> learn-about;
-    in property <string> learn-message;
-    in property <string> learn-progress;
-    in property <bool> learn-practising;
-    in property <bool> learn-finished;
+    in property <bool> puzzling;    // see puzzles.slint
+    in property <bool> learning;    // see learn.slint
 
-    callback learn-open();
-    callback learn-close();
-    callback learn-opening-chosen(int);
-    callback learn-line-chosen(int);
-    callback learn-study();
-    callback learn-next();
-    callback learn-back();
-    callback learn-practise();
-    callback learn-hint();
-
+    callback play-open();
     callback square-clicked(int);
     callback promote(string);      // "q", "r", "b", "n", or "" to cancel
     callback new-game();
@@ -56,183 +57,115 @@ export component MainWindow inherits Window {
     callback depth-changed(int);
     callback ai-finished();        // invoked from the AI thread via the event loop
 
-    HorizontalBox {
+    property <bool> playing: !root.learning && !root.puzzling;
+
+    pure function player(white: bool) -> string {
+        return !root.vs-ai ? (white ? "White" : "Black") : white == root.computer-white ? "Computer" : "You";
+    }
+
+    HorizontalLayout {
         Rectangle {
+            width: 136px;
+            background: Theme.card;
+            VerticalLayout {
+                padding-bottom: 8px;
+                Rectangle {
+                    height: 54px;
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        spacing: 4px;
+                        Image { y: 11px; width: 30px; height: 30px; source: @image-url("images/flat/white-knight.svg"); }
+                        Text { text: "Phantom"; color: Theme.text; font-size: 18px; font-weight: 800; vertical-alignment: center; }
+                    }
+                }
+                MenuItem {
+                    text: "Play";
+                    icon: @image-url("images/flat/icon-play.svg");
+                    current: root.playing;
+                    clicked => { root.play-open(); }
+                }
+                MenuItem {
+                    text: "Puzzles";
+                    icon: @image-url("images/flat/icon-puzzles.svg");
+                    current: root.puzzling;
+                    clicked => { Puzzles.open(); }
+                }
+                MenuItem {
+                    text: "Learn";
+                    icon: @image-url("images/flat/icon-learn.svg");
+                    current: root.learning;
+                    clicked => { Learn.open(); }
+                }
+                Rectangle { vertical-stretch: 1; }
+                if root.playing: MenuItem { text: "Flip board"; clicked => { root.flip(); } }
+                MenuItem {
+                    text: root.board-3d ? "2D board" : "3D board";
+                    clicked => { root.board-3d = !root.board-3d; }
+                }
+            }
+        }
+
+        // The board, with the players above and below it in a normal game.
+        area := Rectangle {
             horizontal-stretch: 1;
+            property <length> rows: root.playing ? 44px : 0px;
+            property <length> size: min(self.width - 32px, self.height - 24px - 2 * self.rows);
+            property <length> left: (self.width - self.size) / 2;
+            property <length> top: (self.height - self.size) / 2;
+
+            if root.playing: PlayerRow {
+                x: area.left;
+                y: area.top - 42px;
+                width: area.size;
+                white: !root.white-at-bottom;
+                name: root.player(!root.white-at-bottom);
+                to-move: root.white-to-move != root.white-at-bottom;
+            }
             if root.board-3d: Board3D {
-                width: 100%;
-                height: 100%;
+                x: area.left;
+                y: area.top;
+                width: area.size;
+                height: area.size;
                 squares: root.squares;
                 clicked(i) => { root.square-clicked(i); }
             }
             if !root.board-3d: Board2D {
-                width: 100%;
-                height: 100%;
+                x: area.left;
+                y: area.top;
+                width: area.size;
+                height: area.size;
                 squares: root.squares;
                 clicked(i) => { root.square-clicked(i); }
             }
-        }
-
-        if root.learning: VerticalBox {
-            width: 340px;
-            alignment: start;
-
-            HorizontalBox {
-                padding: 0;
-                Text {
-                    text: "Learn";
-                    font-size: 18px;
-                    font-weight: 700;
-                    vertical-alignment: center;
-                }
-                Button { text: root.board-3d ? "2D board" : "3D board"; clicked => { root.board-3d = !root.board-3d; } }
-                Button { text: "Back to game"; clicked => { root.learn-close(); } }
-            }
-            ComboBox {
-                model: root.learn-openings;
-                current-index <=> root.learn-opening;
-                selected => { root.learn-opening-chosen(self.current-index); }
-            }
-            Text {
-                text: root.learn-about;
-                wrap: word-wrap;
-                color: #808080;
-            }
-            // The line's name would give the answer away while practising.
-            if !root.learn-practising: ComboBox {
-                model: root.learn-lines;
-                current-index <=> root.learn-line;
-                selected => { root.learn-line-chosen(self.current-index); }
-            }
-            // Same height as the drop-down, so the buttons below stay put.
-            if root.learn-practising: Text {
-                height: 32px;
-                text: "Which line? Watch your opponent's moves.";
-                vertical-alignment: center;
-                color: #808080;
-            }
-            HorizontalBox {
-                padding: 0;
-                if !root.learn-practising: Button { text: "Back"; clicked => { root.learn-back(); } }
-                if !root.learn-practising: Button {
-                    text: "Next";
-                    enabled: !root.learn-finished;
-                    clicked => { root.learn-next(); }
-                }
-                if root.learn-practising: Button { text: "Study"; clicked => { root.learn-study(); } }
-                if root.learn-practising: Button {
-                    text: "Hint";
-                    enabled: !root.learn-finished;
-                    clicked => { root.learn-hint(); }
-                }
-                Button {
-                    text: root.learn-practising && !root.learn-finished ? "Restart" : "Practise";
-                    primary: true;
-                    clicked => { root.learn-practise(); }
-                }
-            }
-            Text {
-                text: root.learn-message;
-                wrap: word-wrap;
-                font-size: 15px;
-                font-weight: 600;
-                min-height: 110px;
-            }
-            Text { text: root.learn-progress; color: #808080; }
-            GroupBox {
-                title: "Moves";
-                ListView {
-                    min-height: 130px;
-                    for line in root.moves: Text {
-                        text: line;
-                        font-family: "Consolas";
-                    }
-                }
+            if root.playing: PlayerRow {
+                x: area.left;
+                y: area.top + area.size + 2px;
+                width: area.size;
+                white: root.white-at-bottom;
+                name: root.player(root.white-at-bottom);
+                to-move: root.white-to-move == root.white-at-bottom;
             }
         }
 
-        if !root.learning: VerticalBox {
-            width: 340px;
-            alignment: start;
-
-            HorizontalBox {
-                padding: 0;
-                Button {
-                    text: "Learn openings";
-                    primary: true;
-                    horizontal-stretch: 1;
-                    clicked => { root.learn-open(); }
-                }
-                Button { text: root.board-3d ? "2D board" : "3D board"; clicked => { root.board-3d = !root.board-3d; } }
-            }
-
-            Text {
-                text: root.status;
-                wrap: word-wrap;
-                font-size: 15px;
-                font-weight: 600;
-            }
-            Text {
-                text: root.ai-info;
-                visible: root.ai-info != "";
-                color: #808080;
-            }
-
-            GroupBox {
-                title: "Game";
-                VerticalBox {
-                    HorizontalBox {
-                        padding: 0;
-                        Button { text: "New"; clicked => { root.new-game(); } }
-                        Button { text: "Undo"; clicked => { root.undo(); } }
-                        Button { text: "Flip"; clicked => { root.flip(); } }
-                    }
-                    HorizontalBox {
-                        padding: 0;
-                        LineEdit {
-                            text <=> root.save-name;
-                            placeholder-text: "save name";
-                        }
-                        Button { text: "Save"; clicked => { root.save(); } }
-                        Button { text: "Load"; clicked => { root.load(); } }
-                    }
-                }
-            }
-
-            GroupBox {
-                title: "Computer";
-                VerticalBox {
-                    CheckBox {
-                        text: "Play vs computer";
-                        checked <=> root.vs-ai;
-                        toggled => { root.vs-ai-toggled(self.checked); }
-                    }
-                    HorizontalBox {
-                        padding: 0;
-                        Text {
-                            text: "Depth " + Math.round(root.depth);
-                            vertical-alignment: center;
-                        }
-                        Slider {
-                            minimum: 1;
-                            maximum: 6;
-                            step: 1;
-                            value <=> root.depth;
-                            changed(v) => { root.depth-changed(Math.round(v)); }
-                        }
-                    }
-                }
-            }
-
-            GroupBox {
-                title: "Moves";
-                ListView {
-                    min-height: 160px;
-                    for line in root.moves: Text {
-                        text: line;
-                        font-family: "Consolas";
-                    }
-                }
+        VerticalLayout {
+            width: 352px;
+            padding: 12px;
+            padding-left: 0px;
+            if root.learning: LearnPanel { moves: root.moves; }
+            if root.puzzling: PuzzlePanel { moves: root.moves; }
+            if root.playing: PlayPanel {
+                status: root.status;
+                ai-info: root.ai-info;
+                vs-ai: root.vs-ai;
+                depth: root.depth;
+                save-name <=> root.save-name;
+                moves: root.moves;
+                new-game => { root.new-game(); }
+                undo => { root.undo(); }
+                save => { root.save(); }
+                load => { root.load(); }
+                vs-ai-toggled(on) => { root.vs-ai-toggled(on); }
+                depth-changed(d) => { root.depth-changed(d); }
             }
         }
     }
@@ -242,26 +175,36 @@ export component MainWindow inherits Window {
         background: #00000080;
         TouchArea { }  // swallow clicks on the board behind
         Rectangle {
-            width: 320px;
-            height: 150px;
-            background: Palette.background;
-            border-color: Palette.border;
-            border-width: 1px;
+            x: area.x + (area.width - self.width) / 2;
+            width: 372px;
+            height: 156px;
+            background: #ffffff;
             border-radius: 8px;
-            VerticalBox {
-                Text {
-                    text: "Promote to:";
-                    color: Palette.foreground;
-                    font-size: 16px;
-                    horizontal-alignment: center;
+            drop-shadow-blur: 24px;
+            drop-shadow-color: #000000a0;
+            VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+                HorizontalLayout {
+                    spacing: 4px;
+                    PromotionPiece {
+                        piece: root.white-to-move ? @image-url("images/flat/white-queen.svg") : @image-url("images/flat/black-queen.svg");
+                        clicked => { root.promote("q"); }
+                    }
+                    PromotionPiece {
+                        piece: root.white-to-move ? @image-url("images/flat/white-rook.svg") : @image-url("images/flat/black-rook.svg");
+                        clicked => { root.promote("r"); }
+                    }
+                    PromotionPiece {
+                        piece: root.white-to-move ? @image-url("images/flat/white-bishop.svg") : @image-url("images/flat/black-bishop.svg");
+                        clicked => { root.promote("b"); }
+                    }
+                    PromotionPiece {
+                        piece: root.white-to-move ? @image-url("images/flat/white-knight.svg") : @image-url("images/flat/black-knight.svg");
+                        clicked => { root.promote("n"); }
+                    }
                 }
-                HorizontalBox {
-                    Button { text: "Queen"; clicked => { root.promote("q"); } }
-                    Button { text: "Rook"; clicked => { root.promote("r"); } }
-                    Button { text: "Bishop"; clicked => { root.promote("b"); } }
-                    Button { text: "Knight"; clicked => { root.promote("n"); } }
-                }
-                Button { text: "Cancel"; clicked => { root.promote(""); } }
+                PlainButton { text: "Cancel"; clicked => { root.promote(""); } }
             }
         }
     }
